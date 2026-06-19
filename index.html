@@ -1,0 +1,3051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NotionFlow — The Ultimate Workspace</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            notion: {
+              light: {
+                bg: '#ffffff',
+                sidebar: '#fbfbfa',
+                border: '#efefee',
+                text: '#37352f',
+                muted: '#7a7a78',
+                hover: '#f1f1f0',
+                active: '#e8e8e7',
+                accent: '#0b6e9f',
+              },
+              dark: {
+                bg: '#191919',
+                sidebar: '#202020',
+                border: '#2c2c2c',
+                text: '#e3e3e2',
+                muted: '#9b9b9b',
+                hover: '#2a2a2a',
+                active: '#333333',
+                accent: '#529cca',
+              }
+            }
+          },
+          animation: {
+            'scale-in': 'scaleIn 0.12s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+            'slide-right': 'slideRight 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+            'slide-up': 'slideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+            'fade-in': 'fadeIn 0.1s ease-out forwards',
+            'bounce-soft': 'bounceSoft 0.2s ease-out',
+            'sparkle': 'sparkle 0.4s ease-out',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <!-- React & Babel CDN -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .thin-scrollbar::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .thin-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .thin-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(156, 163, 175, 0.2);
+      border-radius: 3px;
+    }
+    .thin-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: rgba(156, 163, 175, 0.4);
+    }
+    .block-focus:focus {
+      outline: none;
+    }
+    .cover-gradient {
+      background: linear-gradient(135deg, #ff7b00 0%, #ff007b 100%);
+    }
+    .cover-mesh {
+      background-color: #4158D0;
+      background-image: linear-gradient(43deg, #4158D0 0%, #C850C0 46%, #FFCC70 100%);
+    }
+    .cover-ocean {
+      background-color: #00DBDE;
+      background-image: linear-gradient(135deg, #00DBDE 0%, #FC00FF 100%);
+    }
+    .cover-forest {
+      background-color: #11998e;
+      background-image: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+    }
+
+    @keyframes scaleIn {
+      from { transform: scale(0.97); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    @keyframes slideRight {
+      from { transform: translateX(-8px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes slideUp {
+      from { transform: translateY(8px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes bounceSoft {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(0.95); }
+    }
+    @keyframes sparkle {
+      0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+      70% { transform: scale(1.02); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    
+    .sparkle-active {
+      animation: sparkle 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    ::selection {
+      background: rgba(45, 170, 219, 0.25);
+    }
+
+    /* Style block transitions */
+    .block-hover-effect {
+      transition: background-color 0.12s ease-out, transform 0.12s ease-out;
+    }
+    .block-hover-effect:hover {
+      background-color: rgba(120, 120, 120, 0.04);
+    }
+    
+    /* Beautiful focus border */
+    [contenteditable="true"]:focus {
+      outline: none;
+    }
+  </style>
+</head>
+<body class="bg-white dark:bg-[#191919] text-notion-light-text dark:text-notion-dark-text antialiased transition-colors duration-150">
+
+  <div id="root"></div>
+
+  <!-- React Source Code -->
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo } = React;
+
+    // --- CUSTOM SVG ICON COMPONENT (Bypass Lucide dependency loading bugs completely) ---
+    function Icon({ name, className = "w-4 h-4", fill = "none" }) {
+      const paths = {
+        "file-text": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />,
+        "folder": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />,
+        "book-open": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />,
+        "calendar": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />,
+        "users": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />,
+        "settings": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065zM15 12a3 3 0 11-6 0 3 3 0 016 0z" />,
+        "search": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />,
+        "plus": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />,
+        "plus-circle": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />,
+        "trash": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />,
+        "trash-2": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />,
+        "star": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.907c.961 0 1.36 1.246.588 1.81l-3.97 2.883a1 1 0 00-.364 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.971-2.883a1 1 0 00-1.175 0l-3.97 2.883c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.364-1.118l-3.97-2.883c-.773-.564-.374-1.81.588-1.81h4.907a1 1 0 00.95-.69l1.519-4.674z" />,
+        "chevron-right": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />,
+        "chevron-down": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />,
+        "chevrons-left": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />,
+        "chevrons-right": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 5l7 7-7 7M5 5l7 7-7 7" />,
+        "share": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8.684 10.742l4.632-2.316m0 0a3 3 0 105.317-2.6L13.316 8.16m1.5 5.856l-4.632-2.316m0 0a3 3 0 10-5.317 2.6l4.632 2.316m0 0a3 3 0 105.317-2.6l-4.632-2.316" />,
+        "copy": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />,
+        "sun": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.364l-.707-.707M12 8a4 4 0 100 8 4 4 0 000-8z" />,
+        "moon": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />,
+        "message-square": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />,
+        "link": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />,
+        "shield": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />,
+        "credit-card": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />,
+        "zap": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />,
+        "globe": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />,
+        "more-horizontal": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 12h.01M12 12h.01M19 12h.01" />,
+        "grip-vertical": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9h.01M8 12h.01M8 15h.01M16 9h.01M16 12h.01M16 15h.01" />,
+        "image": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a1 1 0 011.414 0L16 17m-2-2l1.586-1.586a1 1 0 011.414 0L21 16M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.364l-.707-.707M12 8a4 4 0 100 8 4 4 0 000-8z" />,
+        "video": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />,
+        "arrow-up": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 10l7-7m0 0l7 7m-7-7v18" />,
+        "arrow-down": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" />,
+        "refresh-cw": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 8H17" />,
+        "filter": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />,
+        "sort": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />,
+        "info": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />,
+        "check": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />,
+        "template": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm0 8a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1v-2zm0 8a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1v-2z" />,
+        "download": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />,
+        "upload": <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+      };
+
+      return (
+        <svg 
+          className={className} 
+          viewBox="0 0 24 24" 
+          fill={fill} 
+          stroke="currentColor" 
+          strokeWidth="2"
+        >
+          {paths[name] || <circle cx="12" cy="12" r="10" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />}
+        </svg>
+      );
+    }
+
+    // --- COVERS & EMOJI PRESETS ---
+    const COVER_PRESETS = [
+      { id: 'gradient', name: 'Warm Sunset', class: 'cover-gradient' },
+      { id: 'mesh', name: 'Retro Neon', class: 'cover-mesh' },
+      { id: 'ocean', name: 'Electric Purple', class: 'cover-ocean' },
+      { id: 'forest', name: 'Fresh Jade', class: 'cover-forest' },
+      { id: 'unsplash-1', name: 'Mountain Fog', url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80' },
+      { id: 'unsplash-2', name: 'Starry Night', url: 'https://images.unsplash.com/photo-1506318137071-a8e063b4bec0?auto=format&fit=crop&w=1200&q=80' },
+      { id: 'unsplash-3', name: 'Minimal Architecture', url: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80' }
+    ];
+
+    const EMOJI_PRESETS = ["📝", "🚀", "📅", "💡", "🎯", "📦", "💻", "🎨", "📈", "⚙️", "🌟", "🔥", "🌈", "🍀", "🎒", "🥑", "🍕", "✈️", "🏠", "🧸", "📚", "🖋️", "🧘", "🥂", "🍿"];
+
+    const LUCIDE_ICONS_PRESETS = [
+      "file-text", "folder", "book-open", "calendar", "users", "settings", "shield", "globe", "zap", "link", "info"
+    ];
+
+    // --- HIGH FIDELITY PRESET PAGES / TEMPLATES ---
+    const INITIAL_PAGES = [
+      {
+        id: 'welcome',
+        parentId: null,
+        title: '🚀 Welcome to NotionFlow',
+        emoji: '🚀',
+        icon: 'book-open',
+        cover: 'gradient',
+        starred: true,
+        deleted: false,
+        subheading: 'Welcome to your unified workspace. Collaborate, document, and scale seamlessly with absolute block power.',
+        authors: [
+          { name: 'Sarah Chen', role: 'Super Admin', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80' }
+        ],
+        publicUrl: 'getting-started',
+        isPublished: true,
+        commentsEnabled: 'publicly_on',
+        comments: [
+          { id: 'c1', author: 'Anna White', text: 'This workspace is incredibly fast! Nesting toggles are amazing.', time: 'Just now', avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=100&q=80' }
+        ],
+        blocks: [
+          { id: 'b1', type: 'h1', content: 'Welcome to the Future of Editing', indent: 0, props: {} },
+          { id: 'b2', type: 'text', content: 'NotionFlow is a hyper-speed, completely offline-first block based editor. Press <b>Enter</b> to insert new blocks, hover to access the style handle <b>::</b>, or use keyboard shortcuts like <b>Tab</b> to indent and nest lists!', indent: 0, props: {} },
+          { id: 'b_tips', type: 'callout', content: '<b>💡 Pro-Tip:</b> Type <b>/</b> inside any text block to trigger the Command Template Selector. Format any highlighted text instantly using our inline formatting action bar!', indent: 0, props: { emoji: '💡', style: 'info' } },
+          { id: 'b_nested_h2', type: 'h2', content: '📁 Hierarchical Folding & Toggle Lists', indent: 0, props: {} },
+          { id: 'b_toggle1', type: 'toggle', content: 'Toggle list (Click the arrow to unfold me!)', indent: 0, props: { folded: true } },
+          { id: 'b_toggle_child1', type: 'text', content: 'Tada! You found the nested block! You can indent checklists, bullets, or even tables under a toggle list.', indent: 1, props: {} },
+          { id: 'b_toggle_child2', type: 'todo', content: 'Complete task nesting', indent: 1, props: { checked: true } },
+          { id: 'b_todo_h2', type: 'h2', content: '📋 Interactive Multi-View Database', indent: 0, props: {} },
+          { id: 'b_table', type: 'table', content: 'Sprint Task Matrix', indent: 0, props: {
+            columns: [
+              { id: 'c1', name: 'Task Name', type: 'title', width: 200 },
+              { id: 'c2', name: 'Status', type: 'select', width: 130, calcType: 'count', options: [
+                { id: 'o1', name: 'Not Started', color: 'bg-neutral-100 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-200' },
+                { id: 'o2', name: 'In Progress', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-200' },
+                { id: 'o3', name: 'Completed', color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200' }
+              ]},
+              { id: 'c3', name: 'Priority', type: 'select', width: 110, options: [
+                { id: 'p1', name: 'High 🔴', color: 'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-200' },
+                { id: 'p2', name: 'Medium 🟡', color: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200' },
+                { id: 'p3', name: 'Low 🟢', color: 'bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-200' }
+              ]},
+              { id: 'c4', name: 'Due Date', type: 'date', width: 130 },
+              { id: 'c5', name: 'Budget ($)', type: 'number', width: 120, calcType: 'sum' }
+            ],
+            rows: [
+              { id: 'r1', cells: { c1: 'Build custom column calculations', c2: 'o3', c3: 'p1', c4: '2026-06-15', c5: '450' } },
+              { id: 'r2', cells: { c1: 'Optimize floating context formatters', c2: 'o2', c3: 'p2', c4: '2026-06-19', c5: '250' } },
+              { id: 'r3', cells: { c1: 'Draft multi-select database pillars', c2: 'o1', c3: 'p3', c4: '2026-06-25', c5: '120' } }
+            ]
+          }}
+        ]
+      }
+    ];
+
+    // --- MAIN APP COMPONENT ---
+    function App() {
+      const [pages, setPages] = useState(() => {
+        const saved = localStorage.getItem('notionflow_pages');
+        return saved ? JSON.parse(saved) : INITIAL_PAGES;
+      });
+
+      const [activePageId, setActivePageId] = useState(() => {
+        const savedActive = localStorage.getItem('notionflow_active_id');
+        return savedActive && pages.some(p => p.id === savedActive) ? savedActive : 'welcome';
+      });
+
+      const [collapsedPages, setCollapsedPages] = useState({});
+      
+      // Toggle Headings Collapsed State (H1, H2, H3 toggling)
+      const [collapsedHeaders, setCollapsedHeaders] = useState({});
+
+      const [darkMode, setDarkMode] = useState(() => {
+        const saved = localStorage.getItem('notionflow_dark');
+        return saved ? JSON.parse(saved) : false;
+      });
+
+      const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+      const [searchOpen, setSearchOpen] = useState(false);
+      const [searchQuery, setSearchQuery] = useState('');
+      const [searchIndex, setSearchIndex] = useState(0);
+
+      const [adminOpen, setOpenAdmin] = useState(false);
+      const [adminTab, setAdminTab] = useState('members');
+      const [subscription, setSubscription] = useState('pro');
+
+      // Trash UI
+      const [trashOpen, setTrashOpen] = useState(false);
+
+      // Block Style/Option Menu state
+      const [blockMenuCoords, setBlockMenuCoords] = useState(null);
+      const [activeMenuBlockId, setActiveMenuBlockId] = useState(null);
+
+      // Floating format bar
+      const [selectionCoords, setSelectionCoords] = useState(null);
+      const [selectedText, setSelectedText] = useState('');
+      const [activeBlockId, setActiveBlockId] = useState(null);
+
+      // Comments Text
+      const [newCommentText, setNewCommentText] = useState('');
+
+      const activePage = useMemo(() => {
+        return pages.find(p => p.id === activePageId) || pages.find(p => !p.deleted) || INITIAL_PAGES[0];
+      }, [pages, activePageId]);
+
+      const starredPages = useMemo(() => pages.filter(p => p.starred && !p.deleted), [pages]);
+      const deletedPages = useMemo(() => pages.filter(p => p.deleted), [pages]);
+
+      // Bi-directional Linking: Scan who links to the active page
+      const backlinks = useMemo(() => {
+        const list = [];
+        pages.forEach(p => {
+          if (p.id !== activePage.id && !p.deleted) {
+            const hasLink = p.blocks?.some(b => b.type === 'page-link' && b.props?.targetPageId === activePage.id);
+            if (hasLink) {
+              list.push({ id: p.id, title: p.title, emoji: p.emoji });
+            }
+          }
+        });
+        return list;
+      }, [pages, activePage.id]);
+
+      // Page Statistics: Word Count & Read Time Estimation
+      const pageStats = useMemo(() => {
+        let textConcat = "";
+        activePage.blocks?.forEach(b => {
+          if (b.content) {
+            // Strip HTML tags
+            const clean = b.content.replace(/<[^>]*>/g, ' ');
+            textConcat += " " + clean;
+          }
+        });
+        const words = textConcat.trim().split(/\s+/).filter(w => w.length > 0);
+        const characters = textConcat.replace(/\s/g, '').length;
+        const readTime = Math.max(1, Math.ceil(words.length / 200)); // 200 words per minute average
+        return {
+          words: words.length,
+          characters: characters,
+          readTime: readTime
+        };
+      }, [activePage.blocks]);
+
+      // Memoized search
+      const searchResults = useMemo(() => {
+        if (!searchQuery.trim()) return pages.filter(p => !p.deleted);
+        const query = searchQuery.toLowerCase();
+        return pages.filter(p => {
+          if (p.deleted) return false;
+          const matchTitle = p.title?.toLowerCase().includes(query);
+          const matchSub = p.subheading?.toLowerCase().includes(query);
+          const matchBlocks = p.blocks?.some(b => b.content?.toLowerCase().includes(query));
+          return matchTitle || matchSub || matchBlocks;
+        });
+      }, [pages, searchQuery]);
+
+      // Save States
+      useEffect(() => {
+        localStorage.setItem('notionflow_pages', JSON.stringify(pages));
+      }, [pages]);
+
+      useEffect(() => {
+        localStorage.setItem('notionflow_active_id', activePageId);
+      }, [activePageId]);
+
+      useEffect(() => {
+        localStorage.setItem('notionflow_dark', JSON.stringify(darkMode));
+        if (darkMode) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      }, [darkMode]);
+
+      // Global Keyboard & Mouse Listener for Formatting Selection
+      useEffect(() => {
+        const handleKeyDown = (e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+            e.preventDefault();
+            setSearchOpen(prev => !prev);
+            setSearchQuery('');
+            setSearchIndex(0);
+          }
+        };
+
+        const handleMouseUp = (e) => {
+          setTimeout(() => {
+            const sel = window.getSelection();
+            const text = sel.toString().trim();
+            if (text && sel.rangeCount > 0) {
+              const range = sel.getRangeAt(0);
+              const rect = range.getBoundingClientRect();
+              
+              // Verify selection is inside an editable block element
+              const activeElem = document.activeElement;
+              if (activeElem && activeElem.getAttribute('contenteditable') === 'true') {
+                setSelectedText(text);
+                setSelectionCoords({
+                  top: rect.top + window.scrollY - 46,
+                  left: rect.left + window.scrollX
+                });
+                const blockRow = activeElem.closest('[data-block-id]');
+                if (blockRow) {
+                  setActiveBlockId(blockRow.getAttribute('data-block-id'));
+                }
+              }
+            } else {
+              setSelectionCoords(null);
+              setSelectedText('');
+            }
+          }, 20);
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        document.addEventListener('mouseup', handleMouseUp);
+        return () => {
+          window.removeEventListener('keydown', handleKeyDown);
+          document.removeEventListener('mouseup', handleMouseUp);
+        };
+      }, []);
+
+      // Format Text Utilities
+      const formatText = (command, value = null) => {
+        document.execCommand(command, false, value);
+        // Force state update of active block
+        if (activeBlockId) {
+          const editableDiv = document.querySelector('[data-block-id="' + activeBlockId + '"] [contenteditable]');
+          if (editableDiv) {
+            updateBlock(activeBlockId, { content: editableDiv.innerHTML });
+          }
+        }
+      };
+
+      // Block CRUD APIs
+      const insertBlock = (type, index, indent = 0) => {
+        const newBlock = {
+          id: 'b_' + Date.now() + Math.random().toString(36).substr(2, 5),
+          type: type || 'text',
+          content: '',
+          indent: indent,
+          props: type === 'todo' ? { checked: false } :
+                 type === 'callout' ? { emoji: '💡', style: 'info' } :
+                 type === 'code' ? { language: 'javascript' } :
+                 type === 'image' || type === 'video' || type === 'gif' || type === 'youtube' ? { url: '', width: 100, align: 'center' } :
+                 type === 'page-link' ? { targetPageId: pages.find(p => !p.deleted)?.id || '' } :
+                 type === 'toggle' ? { folded: false } :
+                 type === 'table' ? {
+                   columns: [
+                     { id: 'c1', name: 'Task Name', type: 'title', width: 220 },
+                     { id: 'c2', name: 'Status', type: 'select', width: 130, options: [
+                       { id: 'o1', name: 'Not Started', color: 'bg-neutral-100 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-200' },
+                       { id: 'o2', name: 'In Progress', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-200' },
+                       { id: 'o3', name: 'Completed', color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200' }
+                     ]},
+                     { id: 'c3', name: 'Due Date', type: 'date', width: 140 }
+                   ],
+                   rows: [{ id: 'r1', cells: { c1: 'Workspace setup Complete', c2: 'o3' } }]
+                 } : {}
+        };
+
+        setPages(prev => prev.map(p => {
+          if (p.id === activePageId) {
+            const updated = [...p.blocks];
+            updated.splice(index + 1, 0, newBlock);
+            return { ...p, blocks: updated };
+          }
+          return p;
+        }));
+      };
+
+      const deleteBlock = (blockId) => {
+        setPages(prev => prev.map(p => {
+          if (p.id === activePageId) {
+            if (p.blocks.length <= 1) return p;
+            return { ...p, blocks: p.blocks.filter(b => b.id !== blockId) };
+          }
+          return p;
+        }));
+      };
+
+      const updateBlock = (blockId, updates) => {
+        setPages(prev => prev.map(p => {
+          if (p.id === activePageId) {
+            return {
+              ...p,
+              blocks: p.blocks.map(b => {
+                if (b.id === blockId) {
+                  // Merge props nested object if supplied
+                  if (updates.props && b.props) {
+                    return { ...b, ...updates, props: Object.assign({}, b.props, updates.props) };
+                  }
+                  return Object.assign({}, b, updates);
+                }
+                return b;
+              })
+            };
+          }
+          return p;
+        }));
+      };
+
+      const updateActivePageMeta = (updates) => {
+        setPages(prev => prev.map(p => {
+          if (p.id === activePageId) {
+            return Object.assign({}, p, updates);
+          }
+          return p;
+        }));
+      };
+
+      // Move Block Up / Down (Re-order)
+      const reorderBlock = (blockId, direction) => {
+        setPages(prev => prev.map(p => {
+          if (p.id === activePageId) {
+            const idx = p.blocks.findIndex(b => b.id === blockId);
+            if (idx === -1) return p;
+            const newIdx = direction === 'up' ? idx - 1 : idx + 1;
+            if (newIdx < 0 || newIdx >= p.blocks.length) return p;
+
+            const updated = [...p.blocks];
+            const temp = updated[idx];
+            updated[idx] = updated[newIdx];
+            updated[newIdx] = temp;
+            return Object.assign({}, p, { blocks: updated });
+          }
+          return p;
+        }));
+      };
+
+      // Page Management (Nesting, Trash, Creation)
+      const createPage = (parentId = null, templateBlocks = null) => {
+        const newId = 'page_' + Date.now();
+        const newPage = {
+          id: newId,
+          parentId: parentId,
+          title: templateBlocks ? templateBlocks.title : 'Untitled Page',
+          emoji: templateBlocks ? templateBlocks.emoji : '📝',
+          icon: templateBlocks ? templateBlocks.icon : 'file-text',
+          cover: templateBlocks ? templateBlocks.cover : null,
+          starred: false,
+          deleted: false,
+          subheading: templateBlocks ? templateBlocks.subheading : '',
+          authors: [{ name: 'Workspace Member', role: 'Collaborator', avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80' }],
+          publicUrl: 'doc-' + Date.now().toString().slice(-4),
+          isPublished: false,
+          commentsEnabled: 'publicly_on',
+          comments: [],
+          blocks: templateBlocks ? templateBlocks.blocks : [
+            { id: 'b_init1_' + Date.now(), type: 'h1', content: 'Untitled Page', indent: 0, props: {} },
+            { id: 'b_init2_' + Date.now(), type: 'text', content: 'Start typing here or type / for command templates...', indent: 0, props: {} }
+          ]
+        };
+
+        setPages(prev => [...prev, newPage]);
+        setActivePageId(newId);
+        if (parentId) {
+          setCollapsedPages(prev => Object.assign({}, prev, { [parentId]: false }));
+        }
+      };
+
+      // Soft Delete Page (Move to Trash)
+      const trashPage = (pageId, e) => {
+        if (e) e.stopPropagation();
+        setPages(prev => prev.map(p => {
+          if (p.id === pageId) {
+            return Object.assign({}, p, { deleted: true, starred: false });
+          }
+          return p;
+        }));
+        
+        // Relocate active view if we trashed our current page
+        if (activePageId === pageId) {
+          const nextActive = pages.find(p => p.id !== pageId && !p.deleted);
+          if (nextActive) {
+            setActivePageId(nextActive.id);
+          }
+        }
+      };
+
+      // Hard Delete Page
+      const deletePagePermanently = (pageId) => {
+        setPages(prev => prev.filter(p => p.id !== pageId));
+        // Reset active
+        const remaining = pages.filter(p => p.id !== pageId && !p.deleted);
+        if (remaining.length > 0) {
+          setActivePageId(remaining[0].id);
+        } else {
+          setActivePageId('welcome');
+        }
+      };
+
+      // Restore Page from Trash
+      const restorePage = (pageId) => {
+        setPages(prev => prev.map(p => {
+          if (p.id === pageId) {
+            return Object.assign({}, p, { deleted: false });
+          }
+          return p;
+        }));
+        setActivePageId(pageId);
+      };
+
+      // Comment Creator
+      const submitComment = () => {
+        if (!newCommentText.trim()) return;
+        const newComm = {
+          id: 'comm_' + Date.now(),
+          author: 'Me (Workspace Owner)',
+          avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80',
+          text: newCommentText,
+          time: 'Just now'
+        };
+        updateActivePageMeta({
+          comments: [...(activePage.comments || []), newComm]
+        });
+        setNewCommentText('');
+      };
+
+      // Preloaded Templates Injector
+      const applyTemplate = (type) => {
+        let templateData = null;
+        if (type === 'tracker') {
+          templateData = {
+            title: '🎯 Project Sprint Board',
+            emoji: '🎯',
+            icon: 'calendar',
+            cover: 'mesh',
+            subheading: 'High speed relational sprint workspace with interactive filters and sum calculator engines.',
+            blocks: [
+              { id: 'tb1', type: 'h1', content: 'Sprint Roadmap', indent: 0, props: {} },
+              { id: 'tb2', type: 'callout', content: '📝 Relaunch the project tasks below. Columns calculates total budget sums and active progress percentages automatically.', indent: 0, props: { emoji: '🎯', style: 'info' } },
+              { id: 'tb3', type: 'table', content: 'Sprint Database', indent: 0, props: {
+                columns: [
+                  { id: 'c1', name: 'Task Name', type: 'title', width: 200 },
+                  { id: 'c2', name: 'Status', type: 'select', width: 130, calcType: 'count', options: [
+                    { id: 'o1', name: 'Not Started', color: 'bg-neutral-100 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-200' },
+                    { id: 'o2', name: 'In Progress', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-200' },
+                    { id: 'o3', name: 'Completed', color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200' }
+                  ]},
+                  { id: 'c4', name: 'Due Date', type: 'date', width: 130 },
+                  { id: 'c5', name: 'Budget ($)', type: 'number', width: 120, calcType: 'sum' }
+                ],
+                rows: [
+                  { id: 'tr1', cells: { c1: 'Complete high fidelity designs', c2: 'o3', c4: '2026-06-21', c5: '600' } },
+                  { id: 'tr2', cells: { c1: 'Optimize tailwind styles', c2: 'o2', c4: '2026-06-25', c5: '350' } },
+                  { id: 'tr3', cells: { c1: 'Run playhouse testing sprints', c2: 'o1', c4: '2026-06-30', c5: '150' } }
+                ]
+              }}
+            ]
+          };
+        } else if (type === 'journal') {
+          templateData = {
+            title: '📔 Personal Habit & Daily Journal',
+            emoji: '📔',
+            icon: 'book-open',
+            cover: 'ocean',
+            subheading: 'Cultivate clarity. Reflect daily and tick items in your nested custom checklists.',
+            blocks: [
+              { id: 'jb1', type: 'quote', content: '"Clarity of mind is the ultimate focus." — Marcus Aurelius', indent: 0, props: {} },
+              { id: 'jb2', type: 'h2', content: '☀️ Daily Morning Routines', indent: 0, props: {} },
+              { id: 'jb3', type: 'todo', content: '15-minute meditation and breathwork', indent: 0, props: { checked: true } },
+              { id: 'jb4', type: 'todo', content: 'Expressive journaling flow and goals review', indent: 0, props: { checked: false } },
+              { id: 'jb5', type: 'todo', content: 'Prepare nutritious high-protein breakfast', indent: 0, props: { checked: false } },
+              { id: 'jb6', type: 'divider', content: '', indent: 0, props: {} },
+              { id: 'jb7', type: 'h2', content: '🧠 Daily Thought Logs', indent: 0, props: {} },
+              { id: 'jb8', type: 'toggle', content: 'Unfold morning gratitude list', indent: 0, props: { folded: true } },
+              { id: 'jb8_c1', type: 'text', content: '1. I am grateful for complete offline privacy in NotionFlow.', indent: 1, props: {} },
+              { id: 'jb8_c2', type: 'text', content: '2. I am grateful for smooth animations and springy UI panels.', indent: 1, props: {} }
+            ]
+          };
+        } else if (type === 'wiki') {
+          templateData = {
+            title: '📚 Academic Class Notes Wiki',
+            emoji: '📚',
+            icon: 'file-text',
+            cover: 'forest',
+            subheading: 'Centralize study records, review dynamic syllabus files, and keep up with grades.',
+            blocks: [
+              { id: 'wb1', type: 'h1', content: 'Fall Syllabus & Study Guide', indent: 0, props: {} },
+              { id: 'wb2', type: 'callout', content: '📁 Use tab controls on your lists to index different course subheadings under specific subjects.', indent: 0, props: { emoji: '📚', style: 'info' } },
+              { id: 'wb3', type: 'h2', content: '🔬 Organic Chemistry II', indent: 0, props: {} },
+              { id: 'wb4', type: 'bullet', content: 'Synthesis pathways and electrophilic additions', indent: 0, props: {} },
+              { id: 'wb5', type: 'bullet', content: 'Aromaticity principles and stereochemical rules', indent: 1, props: {} },
+              { id: 'wb6', type: 'bullet', content: 'Review chapter 14 synthesis challenges', indent: 1, props: {} },
+              { id: 'wb7', type: 'h2', content: '💻 Computer Architecture', indent: 0, props: {} },
+              { id: 'wb8', type: 'bullet', content: 'MIPS Assembly pipelining and hazard mitigations', indent: 0, props: {} },
+              { id: 'wb9', type: 'bullet', content: 'Virtual memory translation tables', indent: 1, props: {} }
+            ]
+          };
+        }
+        
+        if (templateData) {
+          createPage(null, templateData);
+        }
+      };
+
+      // Keyboard navigation on Command search
+      const handleSearchKeyDown = (e) => {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          setSearchIndex(prev => Math.min(prev + 1, searchResults.length - 1));
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setSearchIndex(prev => Math.max(prev - 1, 0));
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          if (searchResults[searchIndex]) {
+            setActivePageId(searchResults[searchIndex].id);
+            setSearchOpen(false);
+          }
+        } else if (e.key === 'Escape') {
+          setSearchOpen(false);
+        }
+      };
+
+      // --- IMPORT FROM MARKDOWN FILE ---
+      const handleImportMarkdown = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const text = event.target.result;
+          const lines = text.split(/\r?\n/);
+          const importedBlocks = [];
+          
+          lines.forEach(line => {
+            const trimmed = line.trim();
+            if (!trimmed) return;
+
+            // Heading 1
+            if (trimmed.startsWith('# ')) {
+              importedBlocks.push({ id: 'imp_' + Math.random().toString(36).substr(2, 5), type: 'h1', content: trimmed.substring(2), indent: 0, props: {} });
+            } 
+            // Heading 2
+            else if (trimmed.startsWith('## ')) {
+              importedBlocks.push({ id: 'imp_' + Math.random().toString(36).substr(2, 5), type: 'h2', content: trimmed.substring(3), indent: 0, props: {} });
+            } 
+            // Heading 3
+            else if (trimmed.startsWith('### ')) {
+              importedBlocks.push({ id: 'imp_' + Math.random().toString(36).substr(2, 5), type: 'h3', content: trimmed.substring(4), indent: 0, props: {} });
+            } 
+            // Bullet list
+            else if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+              importedBlocks.push({ id: 'imp_' + Math.random().toString(36).substr(2, 5), type: 'bullet', content: trimmed.substring(2), indent: 0, props: {} });
+            } 
+            // To-Do Checklist
+            else if (trimmed.startsWith('[ ] ')) {
+              importedBlocks.push({ id: 'imp_' + Math.random().toString(36).substr(2, 5), type: 'todo', content: trimmed.substring(4), indent: 0, props: { checked: false } });
+            } else if (trimmed.startsWith('[x] ') || trimmed.startsWith('[X] ')) {
+              importedBlocks.push({ id: 'imp_' + Math.random().toString(36).substr(2, 5), type: 'todo', content: trimmed.substring(4), indent: 0, props: { checked: true } });
+            } 
+            // Quote block
+            else if (trimmed.startsWith('> ')) {
+              importedBlocks.push({ id: 'imp_' + Math.random().toString(36).substr(2, 5), type: 'quote', content: trimmed.substring(2), indent: 0, props: {} });
+            } 
+            // Divider
+            else if (trimmed === '---' || trimmed === '***') {
+              importedBlocks.push({ id: 'imp_' + Math.random().toString(36).substr(2, 5), type: 'divider', content: '', indent: 0, props: {} });
+            } 
+            // Plain Text
+            else {
+              importedBlocks.push({ id: 'imp_' + Math.random().toString(36).substr(2, 5), type: 'text', content: trimmed, indent: 0, props: {} });
+            }
+          });
+
+          if (importedBlocks.length > 0) {
+            const pageId = 'page_imp_' + Date.now();
+            const importedPage = {
+              id: pageId,
+              parentId: null,
+              title: file.name.replace(/\.[^/.]+$/, ""),
+              emoji: '📝',
+              icon: 'file-text',
+              cover: null,
+              starred: false,
+              deleted: false,
+              subheading: 'Imported study documents',
+              authors: [{ name: 'Workspace Admin', role: 'Importer', avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80' }],
+              publicUrl: 'import-' + Date.now().toString().slice(-4),
+              isPublished: false,
+              commentsEnabled: 'publicly_on',
+              comments: [],
+              blocks: importedBlocks
+            };
+            setPages(prev => [...prev, importedPage]);
+            setActivePageId(pageId);
+            alert('Markdown imported successfully as a new document!');
+          }
+        };
+        reader.readAsText(file);
+      };
+
+      // --- EXPORT TO MARKDOWN FILE ---
+      const handleExportMarkdown = () => {
+        let md = '# ' + (activePage.title || 'Untitled') + '\n\n';
+        if (activePage.subheading) md += activePage.subheading + '\n\n';
+
+        activePage.blocks?.forEach(b => {
+          const rawContent = b.content ? b.content.replace(/<[^>]*>/g, '') : '';
+          
+          switch (b.type) {
+            case 'h1':
+              md += '# ' + rawContent + '\n\n';
+              break;
+            case 'h2':
+              md += '## ' + rawContent + '\n\n';
+              break;
+            case 'h3':
+              md += '### ' + rawContent + '\n\n';
+              break;
+            case 'quote':
+              md += '> ' + rawContent + '\n\n';
+              break;
+            case 'todo':
+              md += (b.props?.checked ? '[x] ' : '[ ] ') + rawContent + '\n';
+              break;
+            case 'bullet':
+              md += '- ' + rawContent + '\n';
+              break;
+            case 'number':
+              md += '1. ' + rawContent + '\n';
+              break;
+            case 'divider':
+              md += '---\n\n';
+              break;
+            case 'toggle':
+              md += '▶ ' + rawContent + '\n';
+              break;
+            case 'callout':
+              md += '💡 [' + rawContent + ']\n\n';
+              break;
+            case 'code':
+              md += '```' + (b.props?.language || 'javascript') + '\n' + rawContent + '\n```\n\n';
+              break;
+            case 'table':
+              md += '### ' + (b.content || 'Database') + '\n*Relational database spreadsheet table*\n\n';
+              break;
+            case 'page-link':
+              md += '[[' + (pages.find(p => p.id === b.props?.targetPageId)?.title || 'Link') + ']]\n\n';
+              break;
+            default:
+              md += rawContent + '\n\n';
+          }
+        });
+
+        // Download File
+        const blob = new Blob([md], { type: 'text/markdown;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", (activePage.title || 'untitled') + '.md');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      };
+
+      return (
+        <div className="flex h-screen w-screen overflow-hidden text-[15px] select-none text-notion-light-text dark:text-notion-dark-text bg-white dark:bg-[#191919] transition-colors duration-200">
+          
+          {/* SIDEBAR CONTAINER */}
+          <div className={'w-64 flex-shrink-0 bg-notion-light-sidebar dark:bg-notion-dark-sidebar border-r border-notion-light-border dark:border-notion-dark-border flex flex-col h-full transition-all duration-300 z-30 overflow-hidden relative'}>
+            
+            {/* Header Workspace */}
+            <div className="p-4 flex items-center justify-between group">
+              <div className="flex items-center space-x-2.5 overflow-hidden">
+                <div className="w-6 h-6 rounded bg-notion-light-accent dark:bg-notion-dark-accent text-white flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-sm transition-transform hover:scale-110">
+                  NF
+                </div>
+                <span className="font-semibold text-sm truncate">NotionFlow Pro</span>
+              </div>
+              <button 
+                onClick={() => setSidebarCollapsed(true)} 
+                className="opacity-0 group-hover:opacity-100 p-1 hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded transition-all duration-200"
+              >
+                <Icon name="chevrons-left" className="w-4 h-4 text-notion-light-muted dark:text-notion-dark-muted" />
+              </button>
+            </div>
+
+            {/* Quick Actions Panel */}
+            <div className="px-3 space-y-1">
+              <button 
+                onClick={() => { setSearchOpen(true); setSearchQuery(''); setSearchIndex(0); }} 
+                className="w-full text-left px-2 py-2 hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-xl flex items-center space-x-2.5 text-notion-light-muted dark:text-notion-dark-muted transition-colors duration-100"
+              >
+                <Icon name="search" className="w-4 h-4 flex-shrink-0" />
+                <span className="text-sm flex-1">Search Documents</span>
+                <span className="text-[10px] bg-notion-light-active dark:bg-notion-dark-active px-1.5 py-0.5 rounded font-mono border border-notion-light-border dark:border-notion-dark-border">⌘K</span>
+              </button>
+              
+              <button 
+                onClick={() => setOpenAdmin(true)} 
+                className="w-full text-left px-2 py-2 hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-xl flex items-center space-x-2.5 text-notion-light-muted dark:text-notion-dark-muted transition-colors duration-100"
+              >
+                <Icon name="settings" className="w-4 h-4 flex-shrink-0" />
+                <span className="text-sm">Workspace Settings</span>
+              </button>
+
+              <button 
+                onClick={() => createPage()} 
+                className="w-full text-left px-2 py-2 hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-xl flex items-center space-x-2.5 text-notion-light-muted dark:text-notion-dark-muted transition-colors duration-100"
+              >
+                <Icon name="plus-circle" className="w-4 h-4 flex-shrink-0" />
+                <span className="text-sm font-medium">Add New Page</span>
+              </button>
+            </div>
+
+            {/* Scrolling Page List Tree */}
+            <div className="flex-1 overflow-y-auto no-scrollbar py-4 px-3 space-y-4">
+              
+              {/* STARRED/FAVORITES */}
+              {starredPages.length > 0 && (
+                <div className="animate-fade-in">
+                  <h3 className="text-[11px] font-bold text-notion-light-muted dark:text-notion-dark-muted px-2.5 uppercase tracking-wider mb-1.5">Favorites</h3>
+                  <div className="space-y-0.5">
+                    {starredPages.map(p => (
+                      <div 
+                        key={'starred-' + p.id} 
+                        onClick={() => setActivePageId(p.id)}
+                        className={'group px-2.5 py-1.5 rounded-xl flex items-center space-x-2 cursor-pointer text-sm truncate transition-all duration-150 ' + (activePageId === p.id ? 'bg-notion-light-active dark:bg-notion-dark-active font-semibold text-notion-light-accent dark:text-notion-dark-accent shadow-sm' : 'hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover text-notion-light-text dark:text-notion-dark-text')}
+                      >
+                        <span className="flex-shrink-0 text-base">{p.emoji || '📝'}</span>
+                        <span className="truncate flex-1">{p.title || 'Untitled'}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* RECURSIVE SUBPAGES TREE */}
+              <div>
+                <div className="flex items-center justify-between px-2.5 mb-1.5">
+                  <h3 className="text-[11px] font-bold text-notion-light-muted dark:text-notion-dark-muted uppercase tracking-wider">Private Pages</h3>
+                  <button onClick={() => createPage()} className="p-0.5 hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-lg transition-colors">
+                    <Icon name="plus" className="w-3.5 h-3.5 text-notion-light-muted dark:text-notion-dark-muted" />
+                  </button>
+                </div>
+
+                <div className="space-y-0.5">
+                  <PagesTree 
+                    pages={pages} 
+                    parentId={null} 
+                    activePageId={activePageId} 
+                    setActivePageId={setActivePageId}
+                    collapsedPages={collapsedPages}
+                    setCollapsedPages={setCollapsedPages}
+                    createPage={createPage}
+                    trashPage={trashPage}
+                  />
+                </div>
+              </div>
+
+              {/* PREBUILT TEMPLATES TRIGGER */}
+              <div className="pt-2">
+                <h3 className="text-[11px] font-bold text-notion-light-muted dark:text-notion-dark-muted px-2.5 uppercase tracking-wider mb-2">Workspace Templates</h3>
+                <div className="space-y-1">
+                  <button onClick={() => applyTemplate('tracker')} className="w-full text-left px-2.5 py-1.5 text-xs hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-xl flex items-center space-x-2 text-notion-light-muted dark:text-notion-dark-muted transition-all">
+                    <span>🎯</span>
+                    <span className="font-medium">Sprint Roadmap Board</span>
+                  </button>
+                  <button onClick={() => applyTemplate('journal')} className="w-full text-left px-2.5 py-1.5 text-xs hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-xl flex items-center space-x-2 text-notion-light-muted dark:text-notion-dark-muted transition-all">
+                    <span>📔</span>
+                    <span className="font-medium">Habit Daily Journal</span>
+                  </button>
+                  <button onClick={() => applyTemplate('wiki')} className="w-full text-left px-2.5 py-1.5 text-xs hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-xl flex items-center space-x-2 text-notion-light-muted dark:text-notion-dark-muted transition-all">
+                    <span>📚</span>
+                    <span className="font-medium">Class Study Guide Notes</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* LOCAL IMPORT FILE ACTIONS */}
+              <div className="pt-2 border-t border-notion-light-border/40 dark:border-notion-dark-border/40">
+                <h3 className="text-[11px] font-bold text-notion-light-muted dark:text-notion-dark-muted px-2.5 uppercase tracking-wider mb-2">Local Actions</h3>
+                <label className="w-full text-left px-2.5 py-1.5 text-xs hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-xl flex items-center space-x-2 text-notion-light-muted dark:text-notion-dark-muted transition-all cursor-pointer">
+                  <Icon name="upload" className="w-3.5 h-3.5 text-neutral-400" />
+                  <span className="font-medium">Import Markdown</span>
+                  <input type="file" accept=".md" onChange={handleImportMarkdown} className="hidden" />
+                </label>
+              </div>
+
+            </div>
+
+            {/* Trash Basket Trigger */}
+            <div className="p-3 border-t border-notion-light-border dark:border-notion-dark-border">
+              <button 
+                onClick={() => setTrashOpen(!trashOpen)} 
+                className="w-full text-left px-2.5 py-2 hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-xl flex items-center space-x-2.5 text-notion-light-muted dark:text-notion-dark-muted text-xs transition-colors"
+              >
+                <Icon name="trash" className="w-4 h-4 text-red-500" />
+                <span className="font-semibold text-neutral-500">Trash Bin Archive</span>
+                {deletedPages.length > 0 && (
+                  <span className="ml-auto bg-neutral-200 dark:bg-neutral-800 text-[10px] text-neutral-500 font-bold px-1.5 py-0.5 rounded-full">{deletedPages.length}</span>
+                )}
+              </button>
+            </div>
+
+            {/* Footer Brand */}
+            <div className="p-4 border-t border-notion-light-border dark:border-notion-dark-border flex items-center justify-between text-xs text-notion-light-muted dark:text-notion-dark-muted">
+              <span>Tier: <strong className="capitalize text-notion-light-accent dark:text-notion-dark-accent">{subscription} account</strong></span>
+              <button onClick={() => setDarkMode(!darkMode)} className="p-1.5 hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-lg transition-transform hover:scale-105 active:scale-95 text-notion-light-text dark:text-notion-dark-text">
+                {darkMode ? <Icon name="sun" className="w-4 h-4" /> : <Icon name="moon" className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          {/* MAIN WORKSPACE AREA */}
+          <div className="flex-1 flex flex-col h-full overflow-hidden bg-white dark:bg-[#191919] relative">
+            
+            {/* Top Navigation Header */}
+            <div className="h-12 flex-shrink-0 border-b border-notion-light-border dark:border-notion-dark-border px-4 flex items-center justify-between z-10">
+              <div className="flex items-center space-x-2 text-sm text-notion-light-muted dark:text-notion-dark-muted overflow-hidden">
+                <Icon name="file-text" className="w-4 h-4 flex-shrink-0" />
+                <span className="truncate max-w-[200px] font-medium">{activePage.title || 'Untitled'}</span>
+                {activePage.isPublished && (
+                  <span className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/20 dark:text-emerald-400 text-[10px] px-2 py-0.5 rounded-full font-semibold">Published Public</span>
+                )}
+                {activePage.deleted && (
+                  <span className="bg-rose-100 text-rose-800 dark:bg-rose-950/20 dark:text-rose-400 text-[10px] px-2 py-0.5 rounded-full font-semibold">In Trash</span>
+                )}
+              </div>
+
+              {/* Share & Header Actions */}
+              <div className="flex items-center space-x-1.5">
+                <button 
+                  onClick={handleExportMarkdown}
+                  className="px-2.5 py-1 border border-notion-light-border dark:border-notion-dark-border hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all duration-100 mr-1"
+                  title="Export page as markdown document"
+                >
+                  <Icon name="download" className="w-3.5 h-3.5" />
+                  <span>Export MD</span>
+                </button>
+
+                <button 
+                  onClick={() => { setAdminTab('public'); setOpenAdmin(true); }}
+                  className="px-2.5 py-1 border border-notion-light-border dark:border-notion-dark-border hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all duration-100"
+                >
+                  <Icon name="share" className="w-3.5 h-3.5" />
+                  <span>Publish / Share</span>
+                </button>
+
+                <button 
+                  onClick={() => updateActivePageMeta({ starred: !activePage.starred })} 
+                  className={'p-2 rounded-lg hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover transition-transform active:scale-90 ' + (activePage.starred ? 'text-amber-500' : 'text-notion-light-muted dark:text-notion-dark-muted')}
+                >
+                  <Icon name="star" className="w-4 h-4" fill={activePage.starred ? "currentColor" : "none"} />
+                </button>
+
+                <button 
+                  onClick={(e) => trashPage(activePage.id, e)} 
+                  className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 text-red-500 transition-colors"
+                  title="Move page to trash"
+                >
+                  <Icon name="trash" className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Trash View Warning Banner */}
+            {activePage.deleted && (
+              <div className="bg-red-50 dark:bg-red-950/20 border-b border-red-100 dark:border-red-900/30 px-6 py-3 flex items-center justify-between text-xs text-red-700 dark:text-red-300">
+                <div className="flex items-center space-x-2">
+                  <span>⚠️ This page is in the trash bin. Changes are read-only until restored.</span>
+                </div>
+                <div className="flex space-x-2">
+                  <button 
+                    onClick={() => restorePage(activePage.id)}
+                    className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg shadow-sm"
+                  >
+                    Restore Document
+                  </button>
+                  <button 
+                    onClick={() => deletePagePermanently(activePage.id)}
+                    className="px-3 py-1 border border-red-300 hover:bg-red-100 dark:border-red-800 dark:hover:bg-red-900/20 font-semibold rounded-lg"
+                  >
+                    Delete Permanently
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Scrolling Viewport */}
+            <div className="flex-1 overflow-y-auto thin-scrollbar relative flex flex-col pb-48 select-text">
+              
+              {/* PAGE COVER IMAGE */}
+              <div className="w-full h-48 relative group/cover bg-neutral-100 dark:bg-neutral-800 flex-shrink-0 overflow-hidden">
+                {activePage.cover ? (
+                  COVER_PRESETS.some(p => p.id === activePage.cover && p.class) ? (
+                    <div className={'w-full h-full ' + (COVER_PRESETS.find(p => p.id === activePage.cover).class)} />
+                  ) : (
+                    <img 
+                      src={COVER_PRESETS.find(p => p.id === activePage.cover)?.url || activePage.cover} 
+                      className="w-full h-full object-cover transition-transform duration-500 hover:scale-105" 
+                      alt="Cover"
+                    />
+                  )
+                ) : (
+                  <div className="w-full h-full bg-notion-light-hover dark:bg-[#1f1f1f] opacity-40" />
+                )}
+
+                {/* Change Cover Trigger */}
+                {!activePage.deleted && (
+                  <div className="absolute right-6 bottom-4 opacity-0 group-hover/cover:opacity-100 transition-opacity duration-200">
+                    <CoverSelector 
+                      selectedCover={activePage.cover} 
+                      onChangeCover={(coverId) => updateActivePageMeta({ cover: coverId })} 
+                      onRemoveCover={() => updateActivePageMeta({ cover: null })} 
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* CORE CONTENT BLOCK AREA */}
+              <div className="w-full max-w-3xl mx-auto px-12 -mt-12 relative z-10">
+                
+                {/* ICON & LOGO CHANGER */}
+                <div className="relative mb-6 flex items-end space-x-4">
+                  <div className="w-24 h-24 bg-white dark:bg-[#191919] rounded-3xl border-2 border-notion-light-border dark:border-notion-dark-border flex items-center justify-center text-5xl shadow-lg cursor-pointer hover:scale-105 active:scale-95 transition-all">
+                    <EmojiSelector 
+                      selectedEmoji={activePage.emoji || '📝'} 
+                      onChangeEmoji={(emoji) => !activePage.deleted && updateActivePageMeta({ emoji })} 
+                      disabled={activePage.deleted}
+                    />
+                  </div>
+
+                  {/* Lucide icon picker */}
+                  {!activePage.deleted && (
+                    <div className="pb-1.5">
+                      <IconSelector 
+                        selectedIcon={activePage.icon || 'file-text'}
+                        onChangeIcon={(iconName) => updateActivePageMeta({ icon: iconName })}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* BI-DIRECTIONAL LINKS / BACKLINKS EXPANDABLE PANE */}
+                {backlinks.length > 0 && (
+                  <div className="mb-4 bg-neutral-50/50 dark:bg-neutral-900/20 border border-notion-light-border dark:border-notion-dark-border rounded-xl p-3 animate-fade-in">
+                    <div className="text-xs font-bold text-neutral-400 dark:text-neutral-500 uppercase flex items-center space-x-1">
+                      <Icon name="link" className="w-3.5 h-3.5 text-notion-light-accent" />
+                      <span>Backlinks / References ({backlinks.length})</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {backlinks.map(link => (
+                        <button 
+                          key={link.id}
+                          onClick={() => setActivePageId(link.id)}
+                          className="px-2.5 py-1 bg-white dark:bg-[#202020] border hover:border-notion-light-accent dark:hover:border-notion-dark-accent rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all active:scale-95 shadow-sm"
+                        >
+                          <span>{link.emoji || '📝'}</span>
+                          <span className="truncate max-w-[150px]">{link.title || 'Untitled'}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* TITLE & DESCRIPTION HEADERS */}
+                <div className="mb-6 space-y-3">
+                  <input 
+                    type="text" 
+                    value={activePage.title}
+                    onChange={(e) => !activePage.deleted && updateActivePageMeta({ title: e.target.value })}
+                    className="w-full text-4xl font-bold bg-transparent border-none outline-none focus:ring-0 text-notion-light-text dark:text-notion-dark-text placeholder-neutral-200 dark:placeholder-neutral-800 p-0"
+                    placeholder="Untitled Page"
+                    disabled={activePage.deleted}
+                  />
+
+                  <input 
+                    type="text" 
+                    value={activePage.subheading || ''}
+                    onChange={(e) => !activePage.deleted && updateActivePageMeta({ subheading: e.target.value })}
+                    className="w-full text-base text-notion-light-muted dark:text-notion-dark-muted bg-transparent border-none outline-none focus:ring-0 p-0"
+                    placeholder="Add subheading or wiki description..."
+                    disabled={activePage.deleted}
+                  />
+
+                  {/* Writers Card & Word Statistics */}
+                  <div className="flex items-center flex-wrap gap-4 pt-2 border-t border-b border-notion-light-border dark:border-notion-dark-border py-2 text-xs text-notion-light-muted dark:text-notion-dark-muted font-medium">
+                    <div className="flex items-center space-x-2">
+                      <span className="font-semibold text-neutral-500">Collaborators:</span>
+                      <div className="flex items-center -space-x-1.5">
+                        {activePage.authors?.map((auth, i) => (
+                          <img 
+                            key={i} 
+                            src={auth.avatar} 
+                            title={auth.name + ' (' + auth.role + ')'}
+                            className="w-5.5 h-5.5 rounded-full border border-white dark:border-[#191919] object-cover" 
+                          />
+                        ))}
+                      </div>
+                      <span className="text-[10px] font-semibold">{activePage.authors?.map(a => a.name).join(', ')}</span>
+                    </div>
+
+                    <div className="h-4 w-[1px] bg-neutral-200 dark:bg-neutral-800" />
+
+                    <div className="flex items-center space-x-2 text-[10px] text-neutral-400 font-semibold select-none">
+                      <span>📊 Stats:</span>
+                      <span><strong>{pageStats.words}</strong> words</span>
+                      <span>•</span>
+                      <span><strong>{pageStats.characters}</strong> chars</span>
+                      <span>•</span>
+                      <span className="text-notion-light-accent dark:text-notion-dark-accent"><strong>{pageStats.readTime}</strong> min read</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* LINEAR INDENT-BASED BLOCK LIST */}
+                <div className="space-y-0.5">
+                  {getFoldedVisibleBlocks(activePage.blocks, collapsedHeaders).map((block, index) => (
+                    <BlockElement 
+                      key={block.id} 
+                      block={block} 
+                      index={activePage.blocks.findIndex(b => b.id === block.id)}
+                      pages={pages}
+                      activePageId={activePageId}
+                      setActivePageId={setActivePageId}
+                      insertBlock={insertBlock}
+                      deleteBlock={deleteBlock}
+                      updateBlock={updateBlock}
+                      disabled={activePage.deleted}
+                      setBlockMenuCoords={setBlockMenuCoords}
+                      setActiveMenuBlockId={setActiveMenuBlockId}
+                      reorderBlock={reorderBlock}
+                      collapsedHeaders={collapsedHeaders}
+                      setCollapsedHeaders={setCollapsedHeaders}
+                    />
+                  ))}
+                </div>
+
+                {/* Create Block Clickable Indicator */}
+                {!activePage.deleted && (
+                  <div 
+                    onClick={() => insertBlock('text', activePage.blocks.length - 1)}
+                    className="mt-8 py-3.5 border border-dashed border-notion-light-border dark:border-notion-dark-border rounded-2xl text-center text-xs text-notion-light-muted dark:text-notion-dark-muted cursor-pointer hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover transition-colors duration-150"
+                  >
+                    + Add a new workspace block (Type '/' inside a block for commands or use Markdown shortcuts)
+                  </div>
+                )}
+
+                {/* COMMENTS MODULE */}
+                <div className="mt-16 border-t border-notion-light-border dark:border-notion-dark-border pt-8">
+                  <div className="flex items-center justify-between mb-5">
+                    <h3 className="font-bold text-base flex items-center space-x-2">
+                      <Icon name="message-square" className="w-5 h-5 text-notion-light-accent" />
+                      <span>Page Feed Comments ({activePage.comments?.length || 0})</span>
+                    </h3>
+
+                    <select 
+                      value={activePage.commentsEnabled || 'publicly_on'}
+                      onChange={(e) => !activePage.deleted && updateActivePageMeta({ commentsEnabled: e.target.value })}
+                      className="text-xs bg-notion-light-active dark:bg-notion-dark-active border border-notion-light-border dark:border-notion-dark-border outline-none rounded-xl p-1 px-2.5 text-notion-light-muted dark:text-notion-dark-muted font-semibold cursor-pointer"
+                      disabled={activePage.deleted}
+                    >
+                      <option value="comments_off">Disable Comments</option>
+                      <option value="privately_on">Members Only</option>
+                      <option value="publicly_on">Public / Anyone Can Comment</option>
+                    </select>
+                  </div>
+
+                  {activePage.commentsEnabled !== 'comments_off' ? (
+                    <div className="space-y-5 animate-fade-in">
+                      {/* Comments Feed list */}
+                      <div className="space-y-3.5">
+                        {activePage.comments?.map(comm => (
+                          <div key={comm.id} className="flex items-start space-x-3 text-sm animate-scale-in">
+                            <img src={comm.avatar} className="w-7 h-7 rounded-full object-cover border border-neutral-100" />
+                            <div className="flex-1 bg-notion-light-sidebar dark:bg-notion-dark-sidebar/40 p-3 rounded-2xl border border-notion-light-border dark:border-notion-dark-border shadow-sm">
+                              <div className="flex items-center justify-between mb-1.5">
+                                <span className="font-bold text-xs">{comm.author}</span>
+                                <span className="text-[10px] text-notion-light-muted dark:text-notion-dark-muted font-semibold">{comm.time}</span>
+                              </div>
+                              <p className="text-xs leading-relaxed text-neutral-700 dark:text-neutral-300">{comm.text}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Comment typing area */}
+                      {!activePage.deleted && (
+                        <div className="flex items-end space-x-2">
+                          <textarea 
+                            value={newCommentText}
+                            onChange={(e) => setNewCommentText(e.target.value)}
+                            placeholder="Type a collaborative comment or tag colleagues..."
+                            className="flex-1 bg-notion-light-sidebar dark:bg-notion-dark-sidebar/40 border border-notion-light-border dark:border-notion-dark-border text-xs rounded-2xl p-3 resize-none h-20 outline-none focus:ring-1 focus:ring-notion-light-accent dark:focus:ring-notion-dark-accent focus:border-transparent text-notion-light-text dark:text-notion-dark-text"
+                          />
+                          <button 
+                            onClick={submitComment}
+                            className="px-4 py-2 bg-notion-light-accent dark:bg-notion-dark-accent text-white rounded-xl text-xs font-bold shadow-md hover:scale-105 active:scale-95 transition-transform"
+                          >
+                            Send
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="text-center text-xs text-notion-light-muted dark:text-notion-dark-muted py-8 bg-neutral-50 dark:bg-neutral-900/10 rounded-2xl border border-dashed border-notion-light-border dark:border-notion-dark-border">
+                      Comments have been disabled for this note document.
+                    </div>
+                  )}
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+          {/* TRASH ARCHIVE BIN DRAWER MODAL */}
+          {trashOpen && (
+            <div className="fixed right-4 bottom-4 w-80 bg-white dark:bg-[#1a1a1a] border border-notion-light-border dark:border-notion-dark-border rounded-2xl shadow-2xl p-4 z-50 flex flex-col h-96 overflow-hidden animate-slide-up">
+              <div className="flex items-center justify-between border-b border-notion-light-border dark:border-notion-dark-border pb-2.5 mb-2.5">
+                <div className="flex items-center space-x-2">
+                  <Icon name="trash" className="w-4 h-4 text-red-500" />
+                  <span className="font-bold text-sm">Workspace Trash Archive</span>
+                </div>
+                <button onClick={() => setTrashOpen(false)} className="p-1 hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-lg">
+                  <Icon name="chevrons-right" className="w-4 h-4 text-neutral-400" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto space-y-1.5 thin-scrollbar">
+                {deletedPages.length === 0 ? (
+                  <div className="text-center text-xs text-notion-light-muted dark:text-notion-dark-muted py-16">
+                    Trash Bin is completely empty!
+                  </div>
+                ) : (
+                  deletedPages.map(p => (
+                    <div key={p.id} className="p-2 border border-notion-light-border dark:border-notion-dark-border rounded-xl text-xs flex items-center justify-between bg-notion-light-sidebar dark:bg-notion-dark-sidebar/20 animate-scale-in">
+                      <div className="flex items-center space-x-2 truncate flex-1 mr-2">
+                        <span>{p.emoji || '📝'}</span>
+                        <span className="font-semibold truncate">{p.title || 'Untitled'}</span>
+                      </div>
+                      <div className="flex items-center space-x-1 flex-shrink-0">
+                        <button 
+                          onClick={() => restorePage(p.id)}
+                          className="p-1.5 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 rounded-lg text-emerald-600"
+                          title="Restore to workspace"
+                        >
+                          <Icon name="refresh-cw" className="w-3.5 h-3.5" />
+                        </button>
+                        <button 
+                          onClick={() => deletePagePermanently(p.id)}
+                          className="p-1.5 bg-neutral-100 hover:bg-rose-50 dark:bg-neutral-800 dark:hover:bg-rose-950/20 rounded-lg text-red-500"
+                          title="Delete permanently"
+                        >
+                          <Icon name="trash" className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* FLOATING TEXT FORMATTING TOOLBAR */}
+          {selectionCoords && (
+            <div 
+              className="absolute bg-white dark:bg-[#202020] border border-notion-light-border dark:border-notion-dark-border rounded-xl shadow-2xl p-1.5 z-50 flex items-center space-x-1 flex-wrap animate-scale-in"
+              style={{ top: selectionCoords.top, left: selectionCoords.left }}
+              onMouseDown={(e) => e.preventDefault()} // Block focus thief
+            >
+              <button 
+                onClick={() => formatText('bold')} 
+                className="p-1 px-2.5 rounded-lg text-xs font-bold hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover"
+                title="Bold"
+              >
+                B
+              </button>
+              <button 
+                onClick={() => formatText('italic')} 
+                className="p-1 px-2.5 rounded-lg text-xs italic hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover"
+                title="Italic"
+              >
+                I
+              </button>
+              <button 
+                onClick={() => formatText('underline')} 
+                className="p-1 px-2.5 rounded-lg text-xs underline hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover"
+                title="Underline"
+              >
+                U
+              </button>
+              <button 
+                onClick={() => formatText('strikeThrough')} 
+                className="p-1 px-2.5 rounded-lg text-xs line-through hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover"
+                title="Strikethrough"
+              >
+                S
+              </button>
+
+              <div className="h-4 w-[1.5px] bg-neutral-200 dark:bg-neutral-800 mx-1" />
+
+              {/* Inline Colors */}
+              {['#EF4444', '#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#111827'].map(color => (
+                <button 
+                  key={color}
+                  onClick={() => formatText('foreColor', color)}
+                  className="w-3.5 h-3.5 rounded-full border border-white dark:border-[#202020] cursor-pointer hover:scale-125 transition-transform"
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* BLOCK handle OPTIONS MENU CONTROLS */}
+          {blockMenuCoords && (
+            <div 
+              className="fixed bg-white dark:bg-[#202020] border border-notion-light-border dark:border-notion-dark-border rounded-2xl shadow-2xl p-2 w-64 z-50 max-h-[420px] overflow-y-auto thin-scrollbar animate-scale-in"
+              style={{ top: blockMenuCoords.top, left: blockMenuCoords.left }}
+              onMouseLeave={() => setBlockMenuCoords(null)}
+            >
+              <div className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase px-2 mb-1.5">Block Operations</div>
+              
+              <button 
+                onClick={() => {
+                  const b = activePage.blocks.find(bl => bl.id === activeMenuBlockId);
+                  if (b) {
+                    const cloned = Object.assign({}, b, { id: 'b_clon_' + Date.now() + Math.random().toString(36).substr(2, 4) });
+                    const idx = activePage.blocks.findIndex(bl => bl.id === activeMenuBlockId);
+                    setPages(prev => prev.map(p => {
+                      if (p.id === activePageId) {
+                        const arr = [...p.blocks];
+                        arr.splice(idx + 1, 0, cloned);
+                        return Object.assign({}, p, { blocks: arr });
+                      }
+                      return p;
+                    }));
+                  }
+                  setBlockMenuCoords(null);
+                }}
+                className="w-full text-left p-2 hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-xl text-xs font-semibold flex items-center space-x-2.5 text-notion-light-text dark:text-notion-dark-text"
+              >
+                <Icon name="copy" className="w-4 h-4 text-neutral-400" />
+                <span>Duplicate Block</span>
+              </button>
+
+              <button 
+                onClick={() => {
+                  deleteBlock(activeMenuBlockId);
+                  setBlockMenuCoords(null);
+                }}
+                className="w-full text-left p-2 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-xl text-xs font-semibold flex items-center space-x-2.5 text-rose-600 dark:text-rose-400"
+              >
+                <Icon name="trash" className="w-4 h-4" />
+                <span>Delete Block</span>
+              </button>
+
+              <div className="h-[1px] bg-neutral-100 dark:bg-neutral-800 my-2" />
+
+              {/* Block Order Swaps */}
+              <div className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase px-2 mb-1.5">Re-arrange Layout</div>
+              <div className="grid grid-cols-2 gap-1.5 px-2">
+                <button 
+                  onClick={() => { reorderBlock(activeMenuBlockId, 'up'); setBlockMenuCoords(null); }}
+                  className="p-1.5 bg-neutral-50 hover:bg-neutral-100 dark:bg-neutral-800/40 dark:hover:bg-neutral-800 border rounded-lg text-xs font-semibold flex items-center justify-center space-x-1.5"
+                >
+                  <Icon name="arrow-up" className="w-3 h-3" />
+                  <span>Move Up</span>
+                </button>
+                <button 
+                  onClick={() => { reorderBlock(activeMenuBlockId, 'down'); setBlockMenuCoords(null); }}
+                  className="p-1.5 bg-neutral-50 hover:bg-neutral-100 dark:bg-neutral-800/40 dark:hover:bg-neutral-800 border rounded-lg text-xs font-semibold flex items-center justify-center space-x-1.5"
+                >
+                  <Icon name="arrow-down" className="w-3 h-3" />
+                  <span>Move Down</span>
+                </button>
+              </div>
+
+              <div className="h-[1px] bg-neutral-100 dark:bg-neutral-800 my-2" />
+
+              {/* Turn Into Presets */}
+              <div className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase px-2 mb-1.5">Turn Into</div>
+              <div className="grid grid-cols-2 gap-1 px-1.5">
+                {[
+                  { type: 'text', icon: '📝', label: 'Plain' },
+                  { type: 'h1', icon: 'H1', label: 'H1' },
+                  { type: 'h2', icon: 'H2', label: 'H2' },
+                  { type: 'bullet', icon: '•', label: 'Bullet' },
+                  { type: 'number', icon: '1.', label: 'Number' },
+                  { type: 'todo', icon: '☑️', label: 'Todo' },
+                  { type: 'toggle', icon: '▶', label: 'Toggle' },
+                  { type: 'quote', icon: '💬', label: 'Quote' },
+                  { type: 'callout', icon: '💡', label: 'Callout' },
+                  { type: 'table', icon: '📊', label: 'Database' }
+                ].map(op => (
+                  <button 
+                    key={op.type}
+                    onClick={() => {
+                      updateBlock(activeMenuBlockId, { type: op.type });
+                      setBlockMenuCoords(null);
+                    }}
+                    className="p-1.5 hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover border border-notion-light-border dark:border-notion-dark-border rounded-xl text-xs font-medium flex items-center justify-center space-x-1.5"
+                  >
+                    <span className="text-[11px] font-bold text-neutral-400">{op.icon}</span>
+                    <span>{op.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="h-[1px] bg-neutral-100 dark:bg-neutral-800 my-2" />
+
+              {/* Text Highlights Colors */}
+              <div className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase px-2 mb-1.5">Custom Highlights</div>
+              <div className="space-y-1">
+                <div className="flex items-center space-x-1.5 px-2">
+                  <span className="text-[10px] text-neutral-400">Text:</span>
+                  {['text-neutral-800 dark:text-neutral-100', 'text-red-500', 'text-blue-500', 'text-green-500', 'text-yellow-500', 'text-purple-500'].map(cls => (
+                    <button 
+                      key={cls} 
+                      onClick={() => {
+                        updateBlock(activeMenuBlockId, { props: { textColor: cls } });
+                        setBlockMenuCoords(null);
+                      }}
+                      className={'w-4 h-4 rounded border border-neutral-300 dark:border-neutral-700 flex items-center justify-center cursor-pointer ' + (cls.includes('text-red') ? 'bg-red-100' : cls.includes('text-blue') ? 'bg-blue-100' : cls.includes('text-green') ? 'bg-green-100' : cls.includes('text-yellow') ? 'bg-yellow-100' : cls.includes('text-purple') ? 'bg-purple-100' : 'bg-neutral-100')}
+                    />
+                  ))}
+                </div>
+
+                <div className="flex items-center space-x-1.5 px-2">
+                  <span className="text-[10px] text-neutral-400">Back:</span>
+                  {['bg-transparent', 'bg-red-50 dark:bg-red-950/20', 'bg-blue-50 dark:bg-blue-950/20', 'bg-green-50 dark:bg-green-950/20', 'bg-yellow-50 dark:bg-yellow-950/20', 'bg-purple-50 dark:bg-purple-950/20'].map(cls => (
+                    <button 
+                      key={cls} 
+                      onClick={() => {
+                        updateBlock(activeMenuBlockId, { props: { backColor: cls } });
+                        setBlockMenuCoords(null);
+                      }}
+                      className={'w-4 h-4 rounded border border-neutral-300 dark:border-neutral-700 cursor-pointer ' + cls}
+                    />
+                  ))}
+                </div>
+              </div>
+
+            </div>
+          )}
+
+          {/* ADMIN SETTINGS & MANAGEMENT WORKSPACE PANEL */}
+          {adminOpen && (
+            <div className="fixed inset-0 bg-black/40 dark:bg-black/60 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
+              <div className="bg-white dark:bg-[#1a1a1a] border border-notion-light-border dark:border-notion-dark-border rounded-3xl w-full max-w-2xl shadow-2xl h-[520px] overflow-hidden flex animate-scale-in">
+                
+                {/* Left tab selectors */}
+                <div className="w-52 bg-notion-light-sidebar dark:bg-notion-dark-sidebar border-r border-notion-light-border dark:border-notion-dark-border p-4 flex flex-col justify-between">
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-bold text-neutral-400 dark:text-neutral-500 uppercase px-2.5 mb-3.5 tracking-wider">Workspace settings</div>
+                    
+                    {[
+                      { id: 'members', label: 'Workspace Members', icon: 'users' },
+                      { id: 'billing', label: 'Subscription Ledger', icon: 'credit-card' },
+                      { id: 'zapier', label: 'Zapier Connections', icon: 'zap' },
+                      { id: 'public', label: 'Web Publishing', icon: 'globe' }
+                    ].map(tab => (
+                      <button 
+                        key={tab.id}
+                        onClick={() => setAdminTab(tab.id)}
+                        className={'w-full text-left px-2.5 py-2 rounded-xl flex items-center space-x-2.5 text-xs font-semibold transition-all ' + (adminTab === tab.id ? 'bg-notion-light-active dark:bg-notion-dark-active text-notion-light-accent dark:text-notion-dark-accent shadow-sm' : 'hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover text-notion-light-muted dark:text-notion-dark-muted')}
+                      >
+                        <Icon name={tab.icon} className="w-4 h-4" />
+                        <span>{tab.label}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <button 
+                    onClick={() => setOpenAdmin(false)}
+                    className="w-full py-2 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 rounded-xl text-xs font-bold transition-all"
+                  >
+                    Close Settings
+                  </button>
+                </div>
+
+                {/* Tab content panel */}
+                <div className="flex-1 p-6 overflow-y-auto thin-scrollbar">
+                  
+                  {/* TAB: MEMBERS */}
+                  {adminTab === 'members' && (
+                    <div className="space-y-5 animate-fade-in">
+                      <h2 className="text-lg font-bold">Workspace Members</h2>
+                      <p className="text-xs text-notion-light-muted dark:text-notion-dark-muted">Manage roles for workspace owners, admins, and structural writers.</p>
+                      
+                      <div className="space-y-3">
+                        {[
+                          { name: 'Sarah Chen', role: 'Super Admin', email: 'sarah@notionflow.co', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80' },
+                          { name: 'David Miller', role: 'Product Architect', email: 'david@notionflow.co', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&q=80' }
+                        ].map((mem, i) => (
+                          <div key={i} className="flex items-center justify-between p-3 border border-notion-light-border dark:border-notion-dark-border rounded-2xl text-xs bg-notion-light-sidebar dark:bg-notion-dark-sidebar/20">
+                            <div className="flex items-center space-x-2.5">
+                              <img src={mem.avatar} className="w-8 h-8 rounded-full object-cover border border-neutral-100" />
+                              <div>
+                                <div className="font-bold">{mem.name}</div>
+                                <div className="text-[10px] text-notion-light-muted dark:text-notion-dark-muted font-semibold">{mem.email}</div>
+                              </div>
+                            </div>
+                            <span className="bg-notion-light-active dark:bg-notion-dark-active px-2.5 py-0.5 rounded-lg font-mono text-[10px] font-bold">{mem.role}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB: BILLING */}
+                  {adminTab === 'billing' && (
+                    <div className="space-y-5 animate-fade-in">
+                      <h2 className="text-lg font-bold">Billing & Pricing Plan Tiers</h2>
+                      <p className="text-xs text-notion-light-muted dark:text-notion-dark-muted">Elevate file capacity and database items dynamically with team tiers.</p>
+
+                      <div className="grid grid-cols-3 gap-3.5 pt-1">
+                        {[
+                          { plan: 'free', price: 'Free Tier', desc: 'Max 5MB uploads, essential databases' },
+                          { plan: 'pro', price: '$8 / mo', desc: 'Max 100MB uploads, formulas calculations' },
+                          { plan: 'enterprise', price: '$15 / mo', desc: 'Infinite asset scales, custom integrations' }
+                        ].map(tier => (
+                          <div 
+                            key={tier.plan}
+                            onClick={() => setSubscription(tier.plan)}
+                            className={'p-4 border rounded-2xl cursor-pointer transition-all duration-200 flex flex-col justify-between h-36 ' + (subscription === tier.plan ? 'border-notion-light-accent dark:border-notion-dark-accent bg-notion-light-active/40 dark:bg-notion-dark-active/30 ring-2 ring-notion-light-accent/25' : 'border-notion-light-border dark:border-notion-dark-border hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover')}
+                          >
+                            <div>
+                              <div className="text-xs font-bold capitalize mb-1">{tier.plan}</div>
+                              <div className="text-sm font-bold text-notion-light-accent dark:text-notion-dark-accent mb-2">{tier.price}</div>
+                            </div>
+                            <div className="text-[10px] text-notion-light-muted dark:text-notion-dark-muted leading-tight font-medium">{tier.desc}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB: ZAPIER */}
+                  {adminTab === 'zapier' && (
+                    <div className="space-y-5 animate-fade-in">
+                      <h2 className="text-lg font-bold">Zapier & Webhook Sockets</h2>
+                      <p className="text-xs text-notion-light-muted dark:text-notion-dark-muted">Bind document triggers with external Zapier hooks to automate workspace sprints.</p>
+                      
+                      <div className="p-4 border border-dashed border-notion-light-border dark:border-notion-dark-border rounded-2xl text-xs space-y-3.5 bg-neutral-50 dark:bg-[#1f1f1f]">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-neutral-500">Workspace Trigger Hook</span>
+                          <span className="text-[10px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950/20 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold">Connected Active</span>
+                        </div>
+                        <input 
+                          type="text" 
+                          value="https://hooks.zapier.com/hooks/catch/19385/notionflow-pro" 
+                          className="w-full bg-notion-light-active dark:bg-notion-dark-active p-2 rounded-xl font-mono text-[10px] text-notion-light-muted dark:text-notion-dark-muted border-none outline-none"
+                          readOnly 
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB: PUBLIC */}
+                  {adminTab === 'public' && (
+                    <div className="space-y-5 animate-fade-in">
+                      <h2 className="text-lg font-bold">Publish to the Web</h2>
+                      <p className="text-xs text-notion-light-muted dark:text-notion-dark-muted">Render your active folder as a live public blog or API documentation site.</p>
+
+                      <div className="p-4 border border-notion-light-border dark:border-notion-dark-border rounded-2xl space-y-3 text-xs bg-notion-light-sidebar dark:bg-notion-dark-sidebar/20">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold">Public Web Hosting Status</span>
+                          <button 
+                            onClick={() => updateActivePageMeta({ isPublished: !activePage.isPublished })}
+                            className={'px-3 py-1.5 text-xs font-bold text-white rounded-xl shadow-md transition-all ' + (activePage.isPublished ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-notion-light-accent dark:bg-notion-dark-accent')}
+                          >
+                            {activePage.isPublished ? 'Live on Web' : 'Publish Document'}
+                          </button>
+                        </div>
+
+                        {activePage.isPublished && (
+                          <div className="space-y-2 animate-scale-in">
+                            <span className="font-semibold text-xs text-notion-light-muted dark:text-notion-dark-muted">Public Live Link:</span>
+                            <div className="flex items-center space-x-2">
+                              <input 
+                                type="text" 
+                                value={'https://' + (activePage.publicUrl || 'untitled') + '.notionflow.site'} 
+                                className="flex-1 bg-notion-light-active dark:bg-notion-dark-active p-2 rounded-xl font-mono text-[10px] border-none outline-none"
+                                readOnly 
+                              />
+                              <button 
+                                onClick={() => { navigator.clipboard.writeText('https://' + activePage.publicUrl + '.notionflow.site'); alert('Copied web link!'); }}
+                                className="p-2 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 rounded-lg"
+                              >
+                                <Icon name="copy" className="w-4 h-4 text-neutral-500" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* GLOBAL SEARCH COMMAND PALETTE (CMD + K) */}
+          {searchOpen && (
+            <div className="fixed inset-0 bg-black/40 dark:bg-black/60 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
+              <div className="bg-white dark:bg-[#202020] rounded-3xl border border-notion-light-border dark:border-notion-dark-border w-full max-w-lg overflow-hidden shadow-2xl flex flex-col h-[400px] animate-scale-in">
+                
+                {/* Search Bar Input */}
+                <div className="p-3.5 border-b border-notion-light-border dark:border-notion-dark-border flex items-center space-x-2.5">
+                  <Icon name="search" className="w-5 h-5 text-notion-light-muted dark:text-notion-dark-muted" />
+                  <input 
+                    type="text" 
+                    value={searchQuery}
+                    onChange={(e) => { setSearchQuery(e.target.value); setSearchIndex(0); }}
+                    onKeyDown={handleSearchKeyDown}
+                    className="flex-1 bg-transparent border-none outline-none text-notion-light-text dark:text-notion-dark-text placeholder-neutral-400 dark:placeholder-neutral-600 text-base p-0 focus:ring-0 focus:outline-none"
+                    placeholder="Search docs title & content (Use Up/Down Arrow + Enter)..."
+                    autoFocus
+                  />
+                  <button 
+                    onClick={() => { setSearchOpen(false); setSearchQuery(''); }}
+                    className="p-1 px-2 hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-xl text-notion-light-muted dark:text-notion-dark-muted text-xs font-bold"
+                  >
+                    ESC
+                  </button>
+                </div>
+
+                {/* Search Results list */}
+                <div className="flex-1 overflow-y-auto p-2 space-y-1 thin-scrollbar">
+                  {searchResults.length === 0 ? (
+                    <div className="text-center text-sm text-notion-light-muted dark:text-notion-dark-muted py-16">
+                      No matching page documents found
+                    </div>
+                  ) : (
+                    searchResults.map((p, idx) => (
+                      <div 
+                        key={'search-res-' + p.id}
+                        onClick={() => {
+                          setActivePageId(p.id);
+                          setSearchOpen(false);
+                          setSearchQuery('');
+                        }}
+                        className={'p-3 rounded-2xl flex items-center space-x-3 cursor-pointer text-sm transition-all duration-100 ' + (searchIndex === idx ? 'bg-notion-light-accent text-white font-medium shadow-md' : 'hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover text-notion-light-text dark:text-notion-dark-text')}
+                      >
+                        <span className="text-2xl flex-shrink-0">{p.emoji || '📝'}</span>
+                        <div className="flex-1 overflow-hidden">
+                          <div className={'font-semibold truncate ' + (searchIndex === idx ? 'text-white' : 'text-notion-light-text dark:text-notion-dark-text')}>{p.title || 'Untitled'}</div>
+                          <div className={'text-[11px] truncate mt-0.5 ' + (searchIndex === idx ? 'text-neutral-100' : 'text-notion-light-muted dark:text-notion-dark-muted')}>
+                            {p.subheading || 'Plain notebook folder'}
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+        </div>
+      );
+    }
+
+    // --- LINEAR NESTED VISIBILITY FILTER (with Toggle Headings Integration) ---
+    function getFoldedVisibleBlocks(blocks, collapsedHeaders) {
+      const visible = [];
+      let foldIndentLevel = 999;
+      let foldHeadingLevel = 999; // h1=1, h2=2, h3=3
+      
+      for (const b of blocks) {
+        const indent = b.indent || 0;
+        let currentHeadingLevel = 999;
+        if (b.type === 'h1') currentHeadingLevel = 1;
+        else if (b.type === 'h2') currentHeadingLevel = 2;
+        else if (b.type === 'h3') currentHeadingLevel = 3;
+
+        // Reset toggle list folder collapse if current block indent is less than fold level
+        if (indent <= foldIndentLevel) {
+          foldIndentLevel = 999;
+        }
+
+        // Reset toggle heading collapse if a block of equal or higher priority heading level is reached
+        if (currentHeadingLevel <= foldHeadingLevel) {
+          foldHeadingLevel = 999;
+        }
+        
+        // Hide if folded inside nested indentation structures
+        if (indent > foldIndentLevel) {
+          continue; 
+        }
+
+        // Hide if folded under a Toggle Heading
+        if (currentHeadingLevel > foldHeadingLevel || (foldHeadingLevel !== 999 && currentHeadingLevel === 999)) {
+          continue; 
+        }
+        
+        visible.push(b);
+        
+        // Fold trigger for indentation-based Toggles
+        if (b.type === 'toggle' && b.props?.folded) {
+          foldIndentLevel = indent;
+        }
+
+        // Fold trigger for Toggle Headings
+        if (currentHeadingLevel !== 999 && collapsedHeaders[b.id]) {
+          foldHeadingLevel = currentHeadingLevel;
+        }
+      }
+      
+      return visible;
+    }
+
+    // --- PAGES TREE NAVIGATION SIDEBAR (RECURSIVE) ---
+    function PagesTree({ pages, parentId, activePageId, setActivePageId, collapsedPages, setCollapsedPages, createPage, trashPage }) {
+      const currentLevelPages = pages.filter(p => p.parentId === parentId && !p.deleted);
+
+      const toggleCollapse = (id, e) => {
+        e.stopPropagation();
+        setCollapsedPages(prev => Object.assign({}, prev, { [id]: !prev[id] }));
+      };
+
+      if (currentLevelPages.length === 0) return null;
+
+      return (
+        <div className="space-y-0.5 animate-slide-right">
+          {currentLevelPages.map(page => {
+            const hasChildren = pages.some(p => p.parentId === page.id && !p.deleted);
+            const isCollapsed = collapsedPages[page.id] ?? false;
+
+            return (
+              <div key={page.id} className="space-y-0.5">
+                <div 
+                  onClick={() => setActivePageId(page.id)}
+                  className={'group relative px-2 py-1.5 rounded-xl flex items-center cursor-pointer text-sm truncate transition-all duration-150 ' + (activePageId === page.id ? 'bg-notion-light-active dark:bg-notion-dark-active font-semibold text-notion-light-accent dark:text-notion-dark-accent shadow-sm' : 'hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover text-notion-light-muted dark:text-notion-dark-muted hover:text-notion-light-text dark:hover:text-notion-dark-text')}
+                >
+                  <button 
+                    onClick={(e) => toggleCollapse(page.id, e)}
+                    className={'p-1 hover:bg-neutral-200 dark:hover:bg-neutral-800 rounded mr-1 transition-transform duration-150 ' + (isCollapsed ? '' : 'rotate-90') + ' ' + (hasChildren ? 'opacity-100' : 'opacity-0 pointer-events-none')}
+                  >
+                    <Icon name="chevron-right" className="w-3.5 h-3.5 text-neutral-500" />
+                  </button>
+
+                  <span className="mr-2 flex-shrink-0 text-base">{page.emoji || '📝'}</span>
+                  <span className="truncate flex-1 font-medium">{page.title || 'Untitled'}</span>
+
+                  {/* Context Page Actions */}
+                  <div className="absolute right-2 flex items-center space-x-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button 
+                      onClick={(e) => { e.stopPropagation(); createPage(page.id); }}
+                      className="p-1 hover:bg-neutral-200 dark:hover:bg-neutral-700 rounded-lg text-neutral-400 hover:text-neutral-600"
+                      title="Add nested folder page"
+                    >
+                      <Icon name="plus" className="w-3.5 h-3.5" />
+                    </button>
+                    <button 
+                      onClick={(e) => trashPage(page.id, e)}
+                      className="p-1 hover:bg-rose-100 dark:hover:bg-rose-950/20 rounded-lg text-red-500"
+                      title="Trash Page"
+                    >
+                      <Icon name="trash" className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {hasChildren && !isCollapsed && (
+                  <div className="pl-3.5 border-l border-notion-light-border dark:border-notion-dark-border ml-3.5 space-y-0.5 mt-0.5">
+                    <PagesTree 
+                      pages={pages} 
+                      parentId={page.id} 
+                      activePageId={activePageId} 
+                      setActivePageId={setActivePageId}
+                      collapsedPages={collapsedPages}
+                      setCollapsedPages={setCollapsedPages}
+                      createPage={createPage}
+                      trashPage={trashPage}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+
+    // --- COVER SELECTOR TRIGGER ---
+    function CoverSelector({ selectedCover, onChangeCover, onRemoveCover }) {
+      const [open, setOpen] = useState(false);
+
+      return (
+        <div className="relative">
+          <button 
+            onClick={() => setOpen(!open)}
+            className="px-3 py-1.5 text-xs bg-white/90 dark:bg-[#1a1a1a]/95 backdrop-blur border border-notion-light-border dark:border-notion-dark-border hover:scale-105 rounded-xl font-bold shadow-md transition-all flex items-center space-x-1"
+          >
+            🖼️ Change Cover
+          </button>
+
+          {open && (
+            <div className="absolute right-0 bottom-9 bg-white dark:bg-[#202020] border border-notion-light-border dark:border-notion-dark-border p-3.5 rounded-2xl shadow-2xl w-64 z-20 space-y-3 animate-scale-in">
+              <div className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider">Cover Presets</div>
+              
+              <div className="grid grid-cols-2 gap-2">
+                {COVER_PRESETS.map(cover => (
+                  <button 
+                    key={cover.id}
+                    onClick={() => { onChangeCover(cover.id); setOpen(false); }}
+                    className={'h-12 rounded-xl border text-[10px] flex items-end p-1.5 overflow-hidden transition-all duration-150 relative hover:scale-105 ' + (selectedCover === cover.id ? 'border-notion-light-accent dark:border-notion-dark-accent ring-2 ring-notion-light-accent/30' : 'border-notion-light-border dark:border-notion-dark-border')}
+                  >
+                    {cover.class ? (
+                      <div className={'absolute inset-0 ' + cover.class} />
+                    ) : (
+                      <img src={cover.url} className="absolute inset-0 w-full h-full object-cover" />
+                    )}
+                    <span className="relative text-white font-bold drop-shadow bg-black/45 px-1.5 py-0.5 rounded truncate w-full">{cover.name}</span>
+                  </button>
+                ))}
+              </div>
+
+              {selectedCover && (
+                <button 
+                  onClick={() => { onRemoveCover(); setOpen(false); }}
+                  className="w-full text-center text-xs py-1.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/20 text-red-500 font-bold rounded-xl"
+                >
+                  Remove Cover
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // --- EMOJI SELECTOR CHANGER ---
+    function EmojiSelector({ selectedEmoji, onChangeEmoji, disabled }) {
+      const [open, setOpen] = useState(false);
+
+      return (
+        <div className="relative">
+          <span onClick={() => !disabled && setOpen(!open)} className="select-none block">{selectedEmoji}</span>
+
+          {open && !disabled && (
+            <div className="absolute left-0 top-20 bg-white dark:bg-[#202020] border border-notion-light-border dark:border-notion-dark-border p-3.5 rounded-2xl shadow-2xl z-20 w-60 space-y-2 animate-scale-in">
+              <div className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase">Select Emoji</div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {EMOJI_PRESETS.map(emoji => (
+                  <button 
+                    key={emoji}
+                    onClick={() => { onChangeEmoji(emoji); setOpen(false); }}
+                    className="w-10 h-10 rounded-xl hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover flex items-center justify-center text-xl transition-transform hover:scale-115"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // --- ICON SELECTOR CHANGER ---
+    function IconSelector({ selectedIcon, onChangeIcon }) {
+      const [open, setOpen] = useState(false);
+
+      return (
+        <div className="relative inline-block">
+          <button 
+            onClick={() => setOpen(!open)}
+            className="flex items-center space-x-1.5 px-3 py-1.5 text-xs border border-notion-light-border dark:border-notion-dark-border hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-xl font-bold text-notion-light-muted dark:text-notion-dark-muted shadow-sm"
+          >
+            <Icon name={selectedIcon} className="w-3.5 h-3.5 text-notion-light-accent" />
+            <span>Document Icon</span>
+          </button>
+
+          {open && (
+            <div className="absolute left-0 top-9 bg-white dark:bg-[#202020] border border-notion-light-border dark:border-notion-dark-border p-3 rounded-2xl shadow-2xl z-20 w-52 space-y-2 animate-scale-in">
+              <div className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider px-1">Select Custom Icon</div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {LUCIDE_ICONS_PRESETS.map(ico => (
+                  <button 
+                    key={ico}
+                    onClick={() => { onChangeIcon(ico); setOpen(false); }}
+                    className="w-9 h-9 rounded-xl hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover flex items-center justify-center text-notion-light-text dark:text-notion-dark-text transition-transform hover:scale-110"
+                  >
+                    <Icon name={ico} className="w-4 h-4 text-notion-light-accent" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // --- RICH TEXT CONTENTEDITABLE COMPONENT WITH CURSOR INTEGRITY & TYPE SHORTCUTS ---
+    function RichEditableBlock({ content, onChange, onKeyDown, onTransform, className, placeholder, disabled }) {
+      const ref = useRef(null);
+
+      useEffect(() => {
+        if (ref.current && ref.current.innerHTML !== content) {
+          ref.current.innerHTML = content;
+        }
+      }, [content]);
+
+      // Handle raw key capture for fast markdown autoconversions as you write
+      const handleInput = (e) => {
+        const html = e.target.innerHTML;
+        const text = e.target.innerText || e.target.textContent;
+
+        // Check auto markdown patterns (Type-as-you-write shortcuts)
+        if (text.startsWith('#\u00A0') || text.startsWith('# ')) {
+          e.preventDefault();
+          onTransform('h1');
+        } else if (text.startsWith('##\u00A0') || text.startsWith('## ')) {
+          e.preventDefault();
+          onTransform('h2');
+        } else if (text.startsWith('###\u00A0') || text.startsWith('### ')) {
+          e.preventDefault();
+          onTransform('h3');
+        } else if (text.startsWith('-\u00A0') || text.startsWith('- ') || text.startsWith('*\u00A0') || text.startsWith('* ')) {
+          e.preventDefault();
+          onTransform('bullet');
+        } else if (text.startsWith('1.\u00A0') || text.startsWith('1. ')) {
+          e.preventDefault();
+          onTransform('number');
+        } else if (text.startsWith('[]\u00A0') || text.startsWith('[] ') || text.startsWith('[ ]\u00A0') || text.startsWith('[ ] ')) {
+          e.preventDefault();
+          onTransform('todo');
+        } else if (text.startsWith('>\u00A0') || text.startsWith('> ')) {
+          e.preventDefault();
+          onTransform('toggle');
+        } else if (text.startsWith('""\u00A0') || text.startsWith('"" ')) {
+          e.preventDefault();
+          onTransform('quote');
+        } else {
+          onChange(html);
+        }
+      };
+
+      return (
+        <div
+          ref={ref}
+          contentEditable={!disabled}
+          onInput={handleInput}
+          onKeyDown={onKeyDown}
+          className={'block-focus min-h-[22px] w-full outline-none focus:outline-none bg-transparent ' + className}
+          placeholder={placeholder}
+          style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
+        />
+      );
+    }
+
+    // --- CORE WORKSPACE BLOCK ROUTER COMPONENT ---
+    function BlockElement({ block, index, pages, activePageId, setActivePageId, insertBlock, deleteBlock, updateBlock, disabled, setBlockMenuCoords, setActiveMenuBlockId, reorderBlock, collapsedHeaders, setCollapsedHeaders }) {
+      const [isSlashOpen, setIsSlashOpen] = useState(false);
+      const [slashQuery, setSlashQuery] = useState('');
+      const [slashIndex, setSlashIndex] = useState(0); // Keyboard dropdown track
+      const containerRef = useRef(null);
+
+      const slashItems = [
+        { type: 'text', label: 'Plain Text', desc: 'Standard writing block', icon: '📝' },
+        { type: 'h1', label: 'Heading 1', desc: 'Large title header', icon: 'H1' },
+        { type: 'h2', label: 'Heading 2', desc: 'Subheading section', icon: 'H2' },
+        { type: 'h3', label: 'Heading 3', desc: 'Detail header category', icon: 'H3' },
+        { type: 'todo', label: 'Checklist To-Do', desc: 'Checkbox task checklists', icon: '☑️' },
+        { type: 'bullet', label: 'Bulleted List', desc: 'Point outlines with indent', icon: '•' },
+        { type: 'number', label: 'Numbered List', desc: 'Sequential lists', icon: '1.' },
+        { type: 'toggle', label: 'Toggle Folders', desc: 'Collapsible text outlines', icon: '▶' },
+        { type: 'quote', label: 'Quote Highlight', desc: 'Indent block with left borders', icon: '💬' },
+        { type: 'callout', label: 'Callout Block', desc: 'Warning details or top tip alerts', icon: '💡' },
+        { type: 'divider', label: 'Divider Line', desc: 'Paragraph splitters', icon: '➖' },
+        { type: 'table', label: 'Interactive Database', desc: 'Full multi-view spreadsheets', icon: '📊' },
+        { type: 'code', label: 'Code Snippet', desc: 'A syntax color script block', icon: '💻' },
+        { type: 'image', label: 'Image Asset', desc: 'Embed files or drag photos', icon: '🖼️' },
+        { type: 'video', label: 'Video Embed', desc: 'Embed custom loops or links', icon: '🎬' },
+        { type: 'page-link', label: 'Link to Doc Page', desc: 'Quick hyper-linked routes', icon: '🔗' },
+        { type: 'toc', label: 'Table of Contents', desc: 'Auto dynamic anchor navigation', icon: '📋' }
+      ];
+
+      const filteredSlashItems = useMemo(() => {
+        if (!slashQuery) return slashItems;
+        return slashItems.filter(item => item.label.toLowerCase().includes(slashQuery.toLowerCase()) || item.type.toLowerCase().includes(slashQuery.toLowerCase()));
+      }, [slashQuery]);
+
+      const handleContentChange = (html) => {
+        updateBlock(block.id, { content: html });
+
+        // Trigger slash commands if HTML ends with /
+        const rawText = html.replace(/<[^>]*>/g, '').trim();
+        if (rawText.endsWith('/')) {
+          setIsSlashOpen(true);
+          setSlashQuery('');
+          setSlashIndex(0);
+        } else if (isSlashOpen && rawText.includes('/')) {
+          const slashIdx = rawText.lastIndexOf('/');
+          setSlashQuery(rawText.substring(slashIdx + 1));
+        } else {
+          setIsSlashOpen(false);
+        }
+      };
+
+      const selectSlashType = (type) => {
+        const cleaned = block.content.substring(0, block.content.lastIndexOf('/'));
+        updateBlock(block.id, { type: type, content: cleaned });
+        setIsSlashOpen(false);
+      };
+
+      // Transform block category instantly via shortcut typing
+      const handleShortcutTransform = (newType) => {
+        updateBlock(block.id, { type: newType, content: '' });
+      };
+
+      // Keyboard events: tab indents, enter breaks, slash dropdown keyboard navigation
+      const handleKeyDown = (e) => {
+        if (isSlashOpen) {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setSlashIndex(prev => Math.min(prev + 1, filteredSlashItems.length - 1));
+            return;
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setSlashIndex(prev => Math.max(prev - 1, 0));
+            return;
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (filteredSlashItems[slashIndex]) {
+              selectSlashType(filteredSlashItems[slashIndex].type);
+            }
+            return;
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            setIsSlashOpen(false);
+            return;
+          }
+        }
+
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          insertBlock('text', index, block.indent || 0);
+        } else if (e.key === 'Backspace' && block.content === '') {
+          e.preventDefault();
+          if (block.type !== 'text') {
+            updateBlock(block.id, { type: 'text' });
+          } else if (block.indent && block.indent > 0) {
+            updateBlock(block.id, { indent: block.indent - 1 });
+          } else {
+            deleteBlock(block.id);
+          }
+        } else if (e.key === 'Tab') {
+          e.preventDefault();
+          if (e.shiftKey) {
+            updateBlock(block.id, { indent: Math.max(0, (block.indent || 0) - 1) });
+          } else {
+            updateBlock(block.id, { indent: Math.min(4, (block.indent || 0) + 1) });
+          }
+        }
+      };
+
+      const handleFileUpload = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          updateBlock(block.id, { props: { ...block.props, url: event.target.result } });
+        };
+        reader.readAsDataURL(file);
+      };
+
+      const getStyleClasses = () => {
+        let base = blockStyle(block.type);
+        const textColor = block.props?.textColor || 'text-notion-light-text dark:text-notion-dark-text';
+        const backColor = block.props?.backColor || 'bg-transparent';
+        return base + ' ' + textColor + ' ' + backColor + ' rounded-xl p-1 px-2 transition-colors';
+      };
+
+      const isHeader = block.type === 'h1' || block.type === 'h2' || block.type === 'h3';
+
+      return (
+        <div 
+          ref={containerRef}
+          data-block-id={block.id} 
+          className="relative group/block flex items-start w-full py-0.5 animate-fade-in block-hover-effect rounded-lg"
+          style={{ paddingLeft: (block.indent || 0) * 24 + 'px' }}
+        >
+          {/* Sub visual border to indicate nesting levels */}
+          {block.indent > 0 && (
+            <div className="absolute left-0 top-0 bottom-0 border-l border-dashed border-neutral-200 dark:border-neutral-800" style={{ left: (block.indent || 0) * 24 - 12 + 'px' }} />
+          )}
+
+          {/* Action Trigger Handles on hover */}
+          {!disabled && (
+            <div className="absolute -left-9 top-1.5 opacity-0 group-hover/block:opacity-100 flex items-center space-x-0.5 transition-opacity duration-150 z-20">
+              <button 
+                onClick={() => insertBlock('text', index, block.indent || 0)} 
+                className="p-1 hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded text-neutral-400 hover:text-neutral-700 hover:scale-110 active:scale-95 transition-all"
+                title="Add block below"
+              >
+                <Icon name="plus" className="w-3.5 h-3.5" />
+              </button>
+              
+              <button 
+                onClick={(e) => {
+                  const rect = e.target.getBoundingClientRect();
+                  setBlockMenuCoords({ top: rect.bottom + window.scrollY, left: rect.left + window.scrollX });
+                  setActiveMenuBlockId(block.id);
+                }}
+                className="p-1 hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded text-neutral-400 hover:text-neutral-700 hover:scale-110 active:scale-95 transition-all"
+                title="Block options and colors"
+              >
+                <Icon name="grip-vertical" className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Toggle Headings Collapsible Button */}
+          {isHeader && (
+            <button 
+              onClick={() => setCollapsedHeaders(prev => Object.assign({}, prev, { [block.id]: !prev[block.id] }))}
+              className={'absolute -left-5 top-2.5 p-0.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded opacity-0 group-hover/block:opacity-100 transition-all flex items-center justify-center ' + (collapsedHeaders[block.id] ? 'rotate-0 text-notion-light-accent' : 'rotate-90 text-neutral-400')}
+              title="Toggle fold content below heading"
+            >
+              <Icon name="chevron-right" className="w-3 h-3" />
+            </button>
+          )}
+
+          {/* Core Block Type UI Renders */}
+          <div className="flex-1 overflow-visible relative">
+            
+            {block.type === 'table' ? (
+              <DatabaseBlock block={block} updateBlock={updateBlock} disabled={disabled} />
+            ) : block.type === 'todo' ? (
+              <div className="flex items-start space-x-2.5 py-0.5">
+                <input 
+                  type="checkbox" 
+                  checked={block.props?.checked || false}
+                  onChange={(e) => {
+                    updateBlock(block.id, { props: { checked: e.target.checked } });
+                    // Trigger a sparkle feedback animation on success check!
+                    if (e.target.checked && containerRef.current) {
+                      containerRef.current.classList.add('sparkle-active');
+                      setTimeout(() => containerRef.current?.classList.remove('sparkle-active'), 450);
+                    }
+                  }}
+                  className="rounded border-neutral-300 dark:border-neutral-700 text-notion-light-accent dark:text-notion-dark-accent focus:ring-0 w-4 h-4 mt-1.5 transition-transform active:scale-125"
+                  disabled={disabled}
+                />
+                <RichEditableBlock 
+                  content={block.content}
+                  onChange={handleContentChange}
+                  onKeyDown={handleKeyDown}
+                  onTransform={handleShortcutTransform}
+                  className={'flex-1 ' + (block.props?.checked ? 'line-through text-neutral-400 dark:text-neutral-600 font-medium' : 'font-medium') + ' ' + (block.props?.textColor || 'text-notion-light-text dark:text-notion-dark-text') + ' ' + (block.props?.backColor || 'bg-transparent')}
+                  placeholder="Task checklist"
+                  disabled={disabled}
+                />
+              </div>
+            ) : block.type === 'bullet' ? (
+              <div className="flex items-start space-x-3 py-0.5">
+                <span className="text-neutral-400 font-bold mt-1 select-none flex-shrink-0">•</span>
+                <RichEditableBlock 
+                  content={block.content}
+                  onChange={handleContentChange}
+                  onKeyDown={handleKeyDown}
+                  onTransform={handleShortcutTransform}
+                  className={'flex-1 font-medium ' + (block.props?.textColor || 'text-notion-light-text dark:text-notion-dark-text') + ' ' + (block.props?.backColor || 'bg-transparent')}
+                  placeholder="Bullet outline item"
+                  disabled={disabled}
+                />
+              </div>
+            ) : block.type === 'number' ? (
+              <div className="flex items-start space-x-2 py-0.5">
+                <span className="text-neutral-400 font-semibold mt-1 w-5 text-right select-none flex-shrink-0">{index + 1}.</span>
+                <RichEditableBlock 
+                  content={block.content}
+                  onChange={handleContentChange}
+                  onKeyDown={handleKeyDown}
+                  onTransform={handleShortcutTransform}
+                  className={'flex-1 font-medium ' + (block.props?.textColor || 'text-notion-light-text dark:text-notion-dark-text') + ' ' + (block.props?.backColor || 'bg-transparent')}
+                  placeholder="Sequential numbered list"
+                  disabled={disabled}
+                />
+              </div>
+            ) : block.type === 'toggle' ? (
+              <div className="flex items-start space-x-1.5 py-0.5">
+                <button 
+                  onClick={() => updateBlock(block.id, { props: { folded: !block.props?.folded } })}
+                  className={'p-1 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded mt-0.5 transition-transform duration-150 flex-shrink-0 ' + (block.props?.folded ? '' : 'rotate-90')}
+                >
+                  <Icon name="chevron-right" className="w-3.5 h-3.5 text-neutral-500" />
+                </button>
+                <RichEditableBlock 
+                  content={block.content}
+                  onChange={handleContentChange}
+                  onKeyDown={handleKeyDown}
+                  onTransform={handleShortcutTransform}
+                  className={'flex-1 font-semibold ' + (block.props?.textColor || 'text-notion-light-text dark:text-notion-dark-text') + ' ' + (block.props?.backColor || 'bg-transparent')}
+                  placeholder="Collapsible toggle list"
+                  disabled={disabled}
+                />
+              </div>
+            ) : block.type === 'callout' ? (
+              <div className="bg-notion-light-hover dark:bg-[#1a1a1a]/60 border border-notion-light-border dark:border-notion-dark-border p-4 rounded-2xl flex items-start space-x-3.5 my-2.5 animate-fade-in shadow-sm">
+                <span className="text-2xl flex-shrink-0 select-none">{block.props?.emoji || '💡'}</span>
+                <RichEditableBlock 
+                  content={block.content}
+                  onChange={handleContentChange}
+                  onKeyDown={handleKeyDown}
+                  onTransform={handleShortcutTransform}
+                  className="flex-1 text-notion-light-text dark:text-notion-dark-text font-medium"
+                  placeholder="Write notice highlights here..."
+                  disabled={disabled}
+                />
+              </div>
+            ) : block.type === 'divider' ? (
+              <div className="py-3">
+                <div className="h-[1.5px] bg-neutral-200 dark:bg-neutral-800 w-full rounded" />
+              </div>
+            ) : block.type === 'toc' ? (
+              <TableOfContents pages={pages} activePage={activePage} setActivePageId={setActivePageId} />
+            ) : block.type === 'image' || block.type === 'video' ? (
+              <div className="my-3 border-2 border-dashed border-neutral-200 dark:border-neutral-850 rounded-2xl overflow-hidden bg-neutral-50 dark:bg-neutral-900/40 p-4 transition-all" style={{ width: (block.props?.width || 100) + '%', margin: '0 auto' }}>
+                {block.props?.url ? (
+                  <div className="relative group/media text-center">
+                    {block.type === 'image' ? (
+                      <img src={block.props.url} className="max-h-80 object-cover rounded-xl mx-auto shadow-md" />
+                    ) : (
+                      <video src={block.props.url} controls loop muted className="max-h-80 rounded-xl mx-auto shadow-md" />
+                    )}
+                    
+                    {!disabled && (
+                      <div className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-black/75 p-2 rounded-xl flex items-center space-x-3 opacity-0 group-hover/media:opacity-100 transition-opacity z-20 shadow-lg">
+                        <span className="text-[10px] text-white font-semibold">Scale width:</span>
+                        <input 
+                          type="range" 
+                          min="25" 
+                          max="100" 
+                          value={block.props.width || 100} 
+                          onChange={(e) => updateBlock(block.id, { props: { width: parseInt(e.target.value) } })}
+                          className="w-24 accent-notion-light-accent cursor-pointer"
+                        />
+                        <button 
+                          onClick={() => updateBlock(block.id, { props: { url: '' } })}
+                          className="text-[10px] text-rose-400 font-bold hover:text-rose-300"
+                        >
+                          Remove Asset
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center space-y-3 py-6">
+                    <div className="flex items-center space-x-2 text-sm text-neutral-400 font-semibold">
+                      <Icon name="image" className="w-5 h-5 text-neutral-400 animate-pulse" />
+                      <span>Upload local file or paste asset url</span>
+                    </div>
+                    
+                    <div className="flex items-center space-x-2.5">
+                      <label className="px-3 py-1.5 bg-notion-light-accent dark:bg-notion-dark-accent hover:opacity-90 active:scale-95 text-white text-xs font-bold rounded-xl cursor-pointer shadow-md transition-all">
+                        Choose Local File
+                        <input type="file" accept={block.type === 'image' ? "image/*" : "video/*"} onChange={handleFileUpload} className="hidden" />
+                      </label>
+                      <input 
+                        type="text" 
+                        placeholder="Paste URL link & hit Enter..." 
+                        onKeyDown={(e) => { if (e.key === 'Enter') updateBlock(block.id, { props: { url: e.target.value } }); }}
+                        className="border border-notion-light-border dark:border-notion-dark-border rounded-xl text-xs p-1.5 px-3 w-52 bg-transparent text-notion-light-text dark:text-notion-dark-text outline-none focus:ring-1 focus:ring-notion-light-accent"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : block.type === 'page-link' ? (
+              <div className="bg-notion-light-sidebar dark:bg-notion-dark-sidebar/40 border border-notion-light-border dark:border-notion-dark-border p-4 rounded-2xl flex items-center justify-between my-2.5 shadow-sm animate-fade-in">
+                <div className="flex items-center space-x-3 text-xs">
+                  <Icon name="link" className="w-5 h-5 text-notion-light-accent" />
+                  <span className="font-bold text-neutral-400">Connection Link:</span>
+                  <select 
+                    value={block.props?.targetPageId || ''}
+                    onChange={(e) => updateBlock(block.id, { props: { targetPageId: e.target.value } })}
+                    className="bg-transparent border-none outline-none font-bold text-notion-light-text dark:text-notion-dark-text cursor-pointer p-0 text-xs"
+                    disabled={disabled}
+                  >
+                    {pages.filter(p => !p.deleted).map(p => (
+                      <option key={p.id} value={p.id}>{p.emoji || '📝'} {p.title || 'Untitled'}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {block.props?.targetPageId && (
+                  <button 
+                    onClick={() => setActivePageId(block.props.targetPageId)}
+                    className="px-3.5 py-1.5 bg-notion-light-accent dark:bg-notion-dark-accent text-white text-xs font-bold rounded-xl shadow-md hover:scale-105 active:scale-95 transition-all"
+                  >
+                    Go to Page
+                  </button>
+                )}
+              </div>
+            ) : (
+              <RichEditableBlock 
+                content={block.content}
+                onChange={handleContentChange}
+                onKeyDown={handleKeyDown}
+                onTransform={handleShortcutTransform}
+                className={getStyleClasses()}
+                placeholder="Type '/' for commands..."
+                disabled={disabled}
+              />
+            )}
+
+            {/* SLASH COMMANDS DROPDOWN LIST WITH KEYBOARD NAVIGATION */}
+            {isSlashOpen && !disabled && (
+              <div className="absolute left-0 top-9 bg-white dark:bg-[#202020] border border-notion-light-border dark:border-notion-dark-border rounded-2xl shadow-2xl w-64 p-1.5 z-40 max-h-56 overflow-y-auto thin-scrollbar animate-scale-in">
+                <div className="text-[9px] font-bold text-neutral-400 uppercase tracking-wider px-2.5 py-1">Basic Blocks</div>
+                {filteredSlashItems.length === 0 ? (
+                  <div className="text-center text-xs text-neutral-400 py-4">No block templates match</div>
+                ) : (
+                  filteredSlashItems.map((item, idx) => (
+                    <button 
+                      key={item.type}
+                      onClick={() => selectSlashType(item.type)}
+                      className={'w-full text-left p-1.5 rounded-xl flex items-center space-x-3 transition-colors ' + (slashIndex === idx ? 'bg-notion-light-hover dark:bg-notion-dark-hover ring-1 ring-notion-light-border dark:ring-notion-dark-border' : '')}
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-notion-light-active dark:bg-notion-dark-active flex items-center justify-center font-bold text-sm">
+                        {item.icon}
+                      </div>
+                      <div className="truncate flex-1">
+                        <div className="text-xs font-semibold text-notion-light-text dark:text-notion-dark-text">{item.label}</div>
+                        <div className="text-[10px] text-notion-light-muted dark:text-notion-dark-muted truncate">{item.desc}</div>
+                      </div>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+
+          </div>
+        </div>
+      );
+    }
+
+    // Block styles definitions helper
+    function blockStyle(type) {
+      switch (type) {
+        case 'h1': return 'text-3xl font-bold tracking-tight mb-2.5 mt-4';
+        case 'h2': return 'text-2xl font-bold tracking-tight mb-2 mt-3.5';
+        case 'h3': return 'text-xl font-semibold tracking-tight mb-1.5 mt-2.5';
+        case 'quote': return 'border-l-4 border-notion-light-accent dark:border-notion-dark-accent pl-4 italic text-neutral-500 py-1.5 my-2';
+        case 'code': return 'mono text-xs bg-neutral-50 dark:bg-neutral-900 border border-notion-light-border dark:border-notion-dark-border p-3 rounded-xl leading-relaxed text-red-500 dark:text-red-400 block';
+        default: return 'text-base leading-relaxed';
+      }
+    }
+
+    // --- TABLE OF CONTENTS AUTO-SCANNER COMPONENT ---
+    function TableOfContents({ pages, activePage }) {
+      const headings = useMemo(() => {
+        const list = [];
+        activePage.blocks?.forEach(b => {
+          if (b.type === 'h1' || b.type === 'h2' || b.type === 'h3') {
+            const rawContent = b.content ? b.content.replace(/<[^>]*>/g, '') : 'Untitled Section';
+            list.push({ id: b.id, type: b.type, text: rawContent });
+          }
+        });
+        return list;
+      }, [activePage.blocks]);
+
+      const scrollToHeading = (id) => {
+        const elem = document.querySelector('[data-block-id="' + id + '"]');
+        if (elem) {
+          elem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          // Highlight flash animation
+          elem.classList.add('bg-notion-light-active', 'dark:bg-notion-dark-active');
+          setTimeout(() => elem.classList.remove('bg-notion-light-active', 'dark:bg-notion-dark-active'), 800);
+        }
+      };
+
+      if (headings.length === 0) {
+        return (
+          <div className="bg-neutral-50/50 dark:bg-neutral-900/10 border border-dashed border-notion-light-border dark:border-notion-dark-border p-4 rounded-2xl text-xs text-neutral-400 font-semibold select-none">
+            📋 Table of Contents: Add Headings (H1, H2, H3) on the page to display anchors.
+          </div>
+        );
+      }
+
+      return (
+        <div className="bg-neutral-50/50 dark:bg-neutral-900/10 border border-notion-light-border dark:border-notion-dark-border p-4 rounded-2xl my-3 space-y-2 select-none animate-fade-in shadow-sm">
+          <div className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider flex items-center space-x-1.5">
+            <Icon name="template" className="w-4 h-4 text-notion-light-accent" />
+            <span>Workspace Table of Contents</span>
+          </div>
+          <div className="space-y-1 pt-1.5">
+            {headings.map(h => (
+              <button 
+                key={h.id}
+                onClick={() => scrollToHeading(h.id)}
+                className={'w-full text-left text-xs font-semibold hover:text-notion-light-accent dark:hover:text-notion-dark-accent flex items-center space-x-1 transition-all ' + 
+                  (h.type === 'h1' ? 'pl-0 text-neutral-700 dark:text-neutral-300 font-bold' : 
+                   h.type === 'h2' ? 'pl-3 text-neutral-500 dark:text-neutral-400' : 'pl-6 text-neutral-400 dark:text-neutral-500')}
+              >
+                <span>→</span>
+                <span className="truncate">{h.text}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // --- INTERACTIVE DATABASE BLOCK COMPONENT ---
+    function DatabaseBlock({ block, updateBlock, disabled }) {
+      const { columns = [], rows = [] } = block.props || {};
+      const [activeView, setActiveView] = useState('table'); // 'table' | 'board' | 'calendar'
+
+      // Filters and Sorting UI States
+      const [filterColumn, setFilterColumn] = useState('');
+      const [filterQuery, setFilterQuery] = useState('');
+      const [sortColumn, setSortColumn] = useState('');
+      const [sortDirection, setSortDirection] = useState('asc'); // 'asc' | 'desc'
+
+      // Filter/Sort logic apply
+      const processedRows = useMemo(() => {
+        let results = [...rows];
+        
+        // 1. Apply Filter
+        if (filterColumn && filterQuery.trim()) {
+          const query = filterQuery.toLowerCase();
+          results = results.filter(row => {
+            const val = String(row.cells[filterColumn] || '').toLowerCase();
+            return val.includes(query);
+          });
+        }
+
+        // 2. Apply Sort
+        if (sortColumn) {
+          results.sort((a, b) => {
+            let valA = String(a.cells[sortColumn] || '').toLowerCase();
+            let valB = String(b.cells[sortColumn] || '').toLowerCase();
+            
+            // Check if parsing numerical
+            const numA = parseFloat(valA);
+            const numB = parseFloat(valB);
+            if (!isNaN(numA) && !isNaN(numB)) {
+              return sortDirection === 'asc' ? numA - numB : numB - numA;
+            }
+
+            if (valA < valB) return sortDirection === 'asc' ? -1 : 1;
+            if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
+            return 0;
+          });
+        }
+
+        return results;
+      }, [rows, filterColumn, filterQuery, sortColumn, sortDirection]);
+
+      return (
+        <div className="border border-notion-light-border dark:border-notion-dark-border rounded-2xl bg-white dark:bg-[#1a1a1a] shadow-sm my-5 overflow-hidden flex flex-col animate-fade-in">
+          
+          {/* Database controls headers */}
+          <div className="px-4 py-3 border-b border-notion-light-border dark:border-notion-dark-border flex items-center justify-between bg-notion-light-sidebar dark:bg-notion-dark-sidebar flex-wrap gap-2">
+            <div className="flex items-center space-x-2">
+              <span className="font-bold text-sm">{block.content || 'Spreading Database'}</span>
+            </div>
+
+            {/* View Selector Swappers */}
+            <div className="flex items-center space-x-3.5">
+              
+              {/* Dynamic Sort/Filter Bar indicators */}
+              <div className="flex items-center space-x-1 border-r border-notion-light-border dark:border-notion-dark-border pr-3">
+                <button 
+                  onClick={() => { setFilterColumn(filterColumn ? '' : columns[0]?.id); setFilterQuery(''); }}
+                  className={'p-1.5 hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-lg flex items-center space-x-1 text-xs font-semibold ' + (filterColumn ? 'text-notion-light-accent' : 'text-neutral-400')}
+                >
+                  <Icon name="filter" className="w-3.5 h-3.5" />
+                  <span>Filter</span>
+                </button>
+
+                <button 
+                  onClick={() => { setSortColumn(sortColumn ? '' : columns[0]?.id); setSortDirection('asc'); }}
+                  className={'p-1.5 hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover rounded-lg flex items-center space-x-1 text-xs font-semibold ' + (sortColumn ? 'text-notion-light-accent' : 'text-neutral-400')}
+                >
+                  <Icon name="sort" className="w-3.5 h-3.5" />
+                  <span>Sort</span>
+                </button>
+              </div>
+
+              <div className="flex space-x-0.5 bg-notion-light-active dark:bg-notion-dark-active p-0.5 rounded-xl border border-notion-light-border dark:border-notion-dark-border">
+                {['table', 'board', 'calendar'].map(view => (
+                  <button 
+                    key={view}
+                    onClick={() => setActiveView(view)}
+                    className={'px-3 py-1 text-xs rounded-lg font-bold transition-all duration-150 capitalize ' + (activeView === view ? 'bg-white dark:bg-[#202020] text-notion-light-text dark:text-notion-dark-text shadow-sm hover:scale-102' : 'text-notion-light-muted dark:text-notion-dark-muted hover:text-notion-light-text')}
+                  >
+                    {view}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* ACTIVE FILTER / SORT PANEL */}
+          {(filterColumn || sortColumn) && (
+            <div className="p-3 bg-neutral-50 dark:bg-neutral-900/30 border-b border-notion-light-border dark:border-notion-dark-border flex items-center flex-wrap gap-3.5 text-xs">
+              {filterColumn && (
+                <div className="flex items-center space-x-2 animate-scale-in">
+                  <span className="font-semibold text-neutral-400">Filter where:</span>
+                  <select 
+                    value={filterColumn} 
+                    onChange={(e) => setFilterColumn(e.target.value)}
+                    className="bg-white dark:bg-[#202020] border rounded-lg p-1 text-[11px] font-bold outline-none"
+                  >
+                    {columns.map(col => <option key={col.id} value={col.id}>{col.name}</option>)}
+                  </select>
+                  <input 
+                    type="text" 
+                    value={filterQuery} 
+                    onChange={(e) => setFilterQuery(e.target.value)}
+                    placeholder="Search keywords..."
+                    className="bg-white dark:bg-[#202020] border rounded-lg p-1 text-[11px] px-2 w-36 outline-none"
+                  />
+                </div>
+              )}
+
+              {sortColumn && (
+                <div className="flex items-center space-x-2 animate-scale-in">
+                  <span className="font-semibold text-neutral-400">Sort by:</span>
+                  <select 
+                    value={sortColumn} 
+                    onChange={(e) => setSortColumn(e.target.value)}
+                    className="bg-white dark:bg-[#202020] border rounded-lg p-1 text-[11px] font-bold outline-none"
+                  >
+                    {columns.map(col => <option key={col.id} value={col.id}>{col.name}</option>)}
+                  </select>
+                  <select 
+                    value={sortDirection} 
+                    onChange={(e) => setSortDirection(e.target.value)}
+                    className="bg-white dark:bg-[#202020] border rounded-lg p-1 text-[11px] font-bold outline-none"
+                  >
+                    <option value="asc">Ascending</option>
+                    <option value="desc">Descending</option>
+                  </select>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="flex-1 overflow-x-auto thin-scrollbar">
+            {activeView === 'board' ? (
+              <DatabaseBoard columns={columns} rows={processedRows} updateBlock={updateBlock} block={block} disabled={disabled} />
+            ) : activeView === 'calendar' ? (
+              <DatabaseCalendar columns={columns} rows={processedRows} updateBlock={updateBlock} block={block} disabled={disabled} />
+            ) : (
+              <DatabaseTable columns={columns} rows={processedRows} updateBlock={updateBlock} block={block} disabled={disabled} />
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // --- VIEW: DATABASE TABLE ---
+    function DatabaseTable({ columns, rows, updateBlock, block, disabled }) {
+      
+      const updateCell = (rowId, columnId, value) => {
+        const updatedRows = block.props.rows.map(r => {
+          if (r.id === rowId) {
+            return Object.assign({}, r, { cells: Object.assign({}, r.cells, { [columnId]: value }) });
+          }
+          return r;
+        });
+        updateBlock(block.id, { props: { ...block.props, rows: updatedRows } });
+      };
+
+      const addRow = () => {
+        const newRow = { id: 'r_' + Date.now(), cells: {} };
+        updateBlock(block.id, { props: { ...block.props, rows: [...block.props.rows, newRow] } });
+      };
+
+      const deleteRow = (rowId) => {
+        updateBlock(block.id, { props: { ...block.props, rows: block.props.rows.filter(r => r.id !== rowId) } });
+      };
+
+      // Add a dynamic new schema column
+      const addColumn = () => {
+        const colName = prompt("Enter new column header title:");
+        if (!colName) return;
+        const colType = prompt("Enter column category type (text, number, date, select):", "text");
+        if (!['text', 'number', 'date', 'select'].includes(colType)) {
+          alert('Invalid type context!');
+          return;
+        }
+
+        const newCol = {
+          id: 'c_' + Date.now(),
+          name: colName,
+          type: colType,
+          width: 130,
+          options: colType === 'select' ? [
+            { id: 'sc1', name: 'Low', color: 'bg-green-100 text-green-800' },
+            { id: 'sc2', name: 'High', color: 'bg-red-100 text-red-800' }
+          ] : []
+        };
+
+        updateBlock(block.id, { props: { ...block.props, columns: [...columns, newCol] } });
+      };
+
+      return (
+        <div className="w-full relative text-xs">
+          <table className="w-full border-collapse select-text">
+            <thead>
+              <tr className="bg-notion-light-sidebar dark:bg-notion-dark-sidebar border-b border-notion-light-border dark:border-notion-dark-border select-none">
+                {columns.map(col => (
+                  <th key={col.id} className="text-left px-3 py-2 font-bold text-neutral-500 border-r border-notion-light-border dark:border-notion-dark-border last:border-r-0" style={{ width: col.width }}>
+                    {col.name}
+                  </th>
+                ))}
+                {!disabled && (
+                  <th className="w-12 text-center">
+                    <button onClick={addColumn} className="p-1 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 rounded-lg" title="Add Schema Column">
+                      <Icon name="plus" className="w-3.5 h-3.5" />
+                    </button>
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(row => (
+                <tr key={row.id} className="border-b border-notion-light-border dark:border-notion-dark-border hover:bg-notion-light-hover/30 dark:hover:bg-notion-dark-hover/10 transition-colors">
+                  {columns.map(col => {
+                    const cellVal = row.cells[col.id] || '';
+                    return (
+                      <td key={col.id} className="px-2.5 py-1.5 border-r border-notion-light-border dark:border-notion-dark-border last:border-r-0">
+                        {col.type === 'select' ? (
+                          <SelectCell col={col} value={cellVal} onChange={(val) => updateCell(row.id, col.id, val)} disabled={disabled} />
+                        ) : col.type === 'date' ? (
+                          <input 
+                            type="date" 
+                            value={cellVal} 
+                            onChange={(e) => updateCell(row.id, col.id, e.target.value)}
+                            className="bg-transparent border-none outline-none focus:ring-0 p-0 text-notion-light-text dark:text-notion-dark-text w-full cursor-pointer font-medium"
+                            disabled={disabled}
+                          />
+                        ) : col.type === 'number' ? (
+                          <input 
+                            type="number" 
+                            value={cellVal} 
+                            onChange={(e) => updateCell(row.id, col.id, e.target.value)}
+                            className="bg-transparent border-none outline-none focus:ring-0 p-0 text-notion-light-text dark:text-notion-dark-text w-full font-mono font-medium"
+                            placeholder="0"
+                            disabled={disabled}
+                          />
+                        ) : (
+                          <input 
+                            type="text" 
+                            value={cellVal} 
+                            onChange={(e) => updateCell(row.id, col.id, e.target.value)}
+                            className="bg-transparent border-none outline-none focus:ring-0 p-0 text-notion-light-text dark:text-notion-dark-text w-full font-medium"
+                            disabled={disabled}
+                          />
+                        )}
+                      </td>
+                    );
+                  })}
+                  {!disabled && (
+                    <td className="px-2 py-1 flex items-center justify-center">
+                      <button onClick={() => deleteRow(row.id)} className="p-1 hover:bg-rose-50 dark:hover:bg-rose-950/20 text-red-500 rounded-lg transition-transform active:scale-90">
+                        <Icon name="trash" className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+
+              {/* CALCULATION BOTTOM ROW METADATA */}
+              <tr className="bg-neutral-50 dark:bg-neutral-900/15 font-semibold text-[10px] text-neutral-400 uppercase select-none border-t-2 border-notion-light-border">
+                {columns.map(col => {
+                  const sumValue = rows.reduce((acc, r) => acc + (parseFloat(r.cells[col.id]) || 0), 0);
+                  const countValue = rows.filter(r => r.cells[col.id]).length;
+                  return (
+                    <td key={'calc-' + col.id} className="px-3 py-2 border-r border-notion-light-border last:border-r-0 font-bold">
+                      {col.calcType === 'sum' && 'Sum: ' + sumValue}
+                      {col.calcType === 'count' && 'Count: ' + countValue}
+                      {!col.calcType && (
+                        <button 
+                          onClick={() => {
+                            if (disabled) return;
+                            const nextType = col.type === 'number' ? 'sum' : 'count';
+                            const updatedCols = columns.map(c => c.id === col.id ? Object.assign({}, c, { calcType: nextType }) : c);
+                            updateBlock(block.id, { props: { ...block.props, columns: updatedCols } });
+                          }}
+                          className="hover:bg-neutral-200 dark:hover:bg-neutral-800 px-1 py-0.5 rounded text-[9px] lowercase font-bold text-neutral-400 hover:text-notion-light-accent"
+                        >
+                          Calculate
+                        </button>
+                      )}
+                    </td>
+                  );
+                })}
+                {!disabled && <td />}
+              </tr>
+            </tbody>
+          </table>
+
+          {!disabled && (
+            <button 
+              onClick={addRow}
+              className="w-full text-left px-4 py-2.5 hover:bg-notion-light-hover dark:hover:bg-notion-dark-hover border-t border-notion-light-border dark:border-notion-dark-border text-neutral-400 hover:text-neutral-600 font-bold flex items-center space-x-1.5 transition-colors select-none"
+            >
+              <span>+ Add a row item</span>
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    // --- SELECT PIL TAG PICKER ---
+    function SelectCell({ col, value, onChange, disabled }) {
+      const [open, setOpen] = useState(false);
+      const activeOption = col.options?.find(o => o.id === value);
+
+      return (
+        <div className="relative">
+          <div 
+            onClick={() => !disabled && setOpen(!open)}
+            className={'px-2.5 py-0.5 rounded-lg text-[10px] font-bold inline-block cursor-pointer select-none border border-transparent hover:border-neutral-200 dark:hover:border-neutral-700 truncate max-w-full transition-transform active:scale-95 ' + (activeOption ? activeOption.color : 'bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400')}
+          >
+            {activeOption ? activeOption.name : 'Choose option'}
+          </div>
+
+          {open && !disabled && (
+            <div className="absolute left-0 top-7 bg-white dark:bg-[#202020] border border-notion-light-border dark:border-notion-dark-border p-1.5 rounded-xl shadow-2xl z-20 w-44 space-y-1 animate-scale-in">
+              {col.options?.map(opt => (
+                <button 
+                  key={opt.id}
+                  onClick={() => { onChange(opt.id); setOpen(false); }}
+                  className={'w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold truncate transition-colors ' + opt.color}
+                >
+                  {opt.name}
+                </button>
+              ))}
+              <button 
+                onClick={() => { onChange(''); setOpen(false); }}
+                className="w-full text-left px-2 py-1 hover:bg-rose-50 dark:hover:bg-rose-950/20 text-red-500 rounded-lg text-xs font-bold"
+              >
+                Clear Tag
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // --- VIEW: DATABASE BOARD (KANBAN) ---
+    function DatabaseBoard({ columns, rows, updateBlock, block, disabled }) {
+      const selectCol = columns.find(c => c.type === 'select');
+
+      if (!selectCol) {
+        return (
+          <div className="p-8 text-center text-xs text-notion-light-muted dark:text-notion-dark-muted bg-neutral-50 dark:bg-neutral-900/10 rounded-2xl border border-dashed border-notion-light-border">
+            Please add or specify at least one <b>Select category</b> column to open Kanban view.
+          </div>
+        );
+      }
+
+      const groups = selectCol.options || [];
+
+      const moveCard = (rowId, targetOptionId) => {
+        const updatedRows = block.props.rows.map(r => {
+          if (r.id === rowId) {
+            return Object.assign({}, r, { cells: Object.assign({}, r.cells, { [selectCol.id]: targetOptionId }) });
+          }
+          return r;
+        });
+        updateBlock(block.id, { props: { ...block.props, rows: updatedRows } });
+      };
+
+      const addCard = (groupId) => {
+        const titleCol = columns.find(c => c.type === 'title') || columns[0];
+        const newRow = {
+          id: 'r_' + Date.now(),
+          cells: {
+            [titleCol.id]: 'New Item Card',
+            [selectCol.id]: groupId
+          }
+        };
+        updateBlock(block.id, { props: { ...block.props, rows: [...block.props.rows, newRow] } });
+      };
+
+      return (
+        <div className="flex p-4 space-x-4 min-w-max select-none bg-neutral-50/15 dark:bg-neutral-900/10">
+          {groups.map(grp => {
+            const cards = rows.filter(r => r.cells[selectCol.id] === grp.id);
+
+            return (
+              <div key={grp.id} className="w-64 bg-notion-light-sidebar dark:bg-notion-dark-sidebar/40 p-3.5 rounded-2xl border border-notion-light-border dark:border-notion-dark-border flex flex-col h-[340px] shadow-sm animate-scale-in">
+                
+                {/* Board Group Header */}
+                <div className="flex items-center justify-between mb-4">
+                  <div className={'px-2.5 py-0.5 rounded-lg text-xs font-bold ' + grp.color}>
+                    {grp.name}
+                  </div>
+                  <span className="text-[10px] text-notion-light-muted dark:text-notion-dark-muted font-bold bg-notion-light-active dark:bg-notion-dark-active px-2 py-0.5 rounded-full">
+                    {cards.length}
+                  </span>
+                </div>
+
+                {/* Cards flow list */}
+                <div className="flex-1 overflow-y-auto space-y-2 no-scrollbar">
+                  {cards.map(card => {
+                    const titleVal = card.cells[columns[0].id] || 'Untitled Task';
+                    return (
+                      <div 
+                        key={card.id}
+                        className="bg-white dark:bg-[#202020] border border-notion-light-border dark:border-notion-dark-border p-3.5 rounded-xl shadow-sm hover:shadow-md hover:scale-102 transition-all duration-150 animate-scale-in"
+                      >
+                        <div className="text-xs font-semibold text-notion-light-text dark:text-notion-dark-text mb-2.5 truncate">
+                          {titleVal}
+                        </div>
+                        
+                        {!disabled && (
+                          <div className="flex items-center justify-between mt-2 pt-2 border-t border-notion-light-border dark:border-notion-dark-border/40 text-[9px] text-neutral-400 font-bold">
+                            <span>Relocate:</span>
+                            <div className="flex space-x-1">
+                              {groups.filter(g => g.id !== grp.id).map(g => (
+                                <button 
+                                  key={g.id}
+                                  onClick={() => moveCard(card.id, g.id)}
+                                  className="px-1.5 py-0.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 rounded text-[9px] lowercase font-bold truncate max-w-[45px]"
+                                >
+                                  {g.name}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {!disabled && (
+                  <button 
+                    onClick={() => addCard(grp.id)}
+                    className="mt-3 py-2 bg-white dark:bg-[#202020] hover:bg-notion-light-active dark:hover:bg-notion-dark-active text-center border border-dashed border-notion-light-border dark:border-notion-dark-border text-neutral-400 hover:text-neutral-600 font-bold rounded-xl text-xs transition-colors"
+                  >
+                    + Add card
+                  </button>
+                )}
+
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+
+    // --- VIEW: DATABASE CALENDAR ---
+    function DatabaseCalendar({ columns, rows, updateBlock, block, disabled }) {
+      const dateCol = columns.find(c => c.type === 'date');
+
+      if (!dateCol) {
+        return (
+          <div className="p-8 text-center text-xs text-notion-light-muted dark:text-notion-dark-muted bg-neutral-50 dark:bg-neutral-900/10 rounded-2xl border border-dashed border-notion-light-border">
+            Please specify or add at least one <b>Date</b> column schema to unlock calendar grid.
+          </div>
+        );
+      }
+
+      const daysInMonth = 30;
+      const monthDays = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+
+      return (
+        <div className="p-4 select-none min-w-[500px] bg-neutral-50/10 dark:bg-neutral-900/10">
+          <div className="text-xs font-bold text-neutral-500 mb-3.5 flex items-center justify-between">
+            <span>📅 June 2026 Grid Calendar</span>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1.5">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => (
+              <div key={d} className="text-center text-[10px] font-bold text-neutral-400 uppercase py-1 select-none">
+                {d
+              }</div>
+            ))}
+
+            <div className="aspect-square bg-neutral-50/30 dark:bg-neutral-900/5 rounded-xl border border-transparent" />
+
+            {monthDays.map(day => {
+              const dateStr = '2026-06-' + day.toString().padStart(2, '0');
+              const dayCards = rows.filter(r => r.cells[dateCol.id] === dateStr);
+
+              return (
+                <div key={day} className="aspect-square bg-white dark:bg-[#1f1f1f] border border-notion-light-border dark:border-notion-dark-border rounded-xl p-2 flex flex-col justify-between overflow-hidden shadow-sm hover:scale-102 transition-transform">
+                  <div className="text-[10px] font-bold text-neutral-400 select-none">{day}</div>
+                  
+                  <div className="flex-1 overflow-y-auto space-y-0.5 mt-1 no-scrollbar select-text">
+                    {dayCards.map(card => {
+                      const titleVal = card.cells[columns[0].id] || 'Task';
+                      return (
+                        <div key={card.id} className="bg-notion-light-accent text-white rounded px-1.5 py-0.5 text-[8.5px] truncate font-semibold max-w-full shadow-sm animate-scale-in">
+                          {titleVal}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // --- MAIN BOOTSTRAP APPS ---
+    const container = document.getElementById('root');
+    const root = ReactDOM.createRoot(container);
+    root.render(<App />);
+  </script>
+</body>
+</html>
